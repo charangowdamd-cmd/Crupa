@@ -199,3 +199,27 @@ def test_cors_and_benchmarks_endpoint(client: TestClient):
     bench = client.get("/api/benchmarks")
     assert bench.status_code == 200
     assert "results" in bench.json()
+
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    assert health.json() == {"status": "ok"}
+
+
+def test_cors_origins_and_db_path_env_vars(monkeypatch):
+    from app.main import DEFAULT_CORS_ORIGINS, get_cors_origins
+
+    assert get_cors_origins("") == DEFAULT_CORS_ORIGINS
+    assert get_cors_origins(" https://clpd.vercel.app/ , http://localhost:5173 ") == [
+        "https://clpd.vercel.app",
+        "http://localhost:5173",
+    ]
+
+    monkeypatch.setenv("CORS_ORIGINS", "https://clpd.vercel.app")
+    monkeypatch.setenv("DB_PATH", ":memory:")
+    app = create_app()
+    with TestClient(app) as custom_client:
+        ok = custom_client.get("/api/health", headers={"Origin": "https://clpd.vercel.app"})
+        assert ok.headers.get("access-control-allow-origin") == "https://clpd.vercel.app"
+
+        blocked = custom_client.get("/api/health", headers={"Origin": "http://evil.example"})
+        assert "access-control-allow-origin" not in blocked.headers
