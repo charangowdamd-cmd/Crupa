@@ -1,0 +1,6 @@
+[2026-12-01 09:00:01] 192.168.1.10 - User login successful
+[2026-12-01 09:00:05] 192.168.1.11 - Health check completed
+[09:00:10] Scheduled backup finished
+192.168.1.12 - - [01/Dec/2026:09:00:15 +0000] "GET /index.html HTTP/1.1" 200 1024
+192.168.1.12 - - [01/Dec/2026:09:00:20 +0000] "GET /docs/v1.2/guide HTTP/1.1" 200 2048
+[2026-12-01 09:00:25] 192.168.1.10 - User session refreshed

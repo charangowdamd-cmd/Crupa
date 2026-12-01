@@ -1,0 +1,15 @@
+[2026-12-01 10:00:01] 192.168.1.10 - User login successful
+[2026-12-01 10:00:03] 192.168.1.10 - User login failed
+[2026-12-01 10:00:04] 192.168.1.10 - User login failed
+[2026-12-01 10:00:05] 10.0.0.7 - User login failed
+[2026-12-01 10:00:06] 192.168.1.10 - User login failed
+[2026-12-01 10:00:08] 10.0.0.9 - GET /item?id=1 UNION SELECT password FROM users
+[2026-12-01 10:00:10] 172.16.0.4 - GET /../../etc/passwd
+[2026-12-01 10:00:12] 192.168.1.10 - User login successful
+[10:00:15] User login failed
+[10:00:16] Scheduled job heartbeat
+[10:00:17] Access denied to /etc/shadow
+192.168.1.50 - - [01/Dec/2026:10:00:20 +0000] "GET /admin HTTP/1.1" 403 512
+192.168.1.50 - - [01/Dec/2026:10:00:21 +0000] "GET /secret HTTP/1.1" 403 512
+192.168.1.50 - - [01/Dec/2026:10:00:22 +0000] "GET /keys HTTP/1.1" 403 512
+10.0.0.20 - - [01/Dec/2026:10:00:25 +0000] "GET /files/%2e%2e%2fetc/passwd HTTP/1.1" 404 128
