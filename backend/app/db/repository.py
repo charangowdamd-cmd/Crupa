@@ -16,23 +16,26 @@ class Repository:
 
     def __init__(self, db: Database) -> None:
         self.conn = db.conn
+        self._lock = db.lock
 
     # ---- Rules ----
     def list_rules(self) -> list[dict[str, Any]]:
-        rows = self.conn.execute(
-            "SELECT id, name, description, type, scope, severity, enabled, definition FROM rules ORDER BY id"
-        ).fetchall()
-        return [self._row_to_rule(r) for r in rows]
+        with self._lock:
+            rows = self.conn.execute(
+                "SELECT id, name, description, type, scope, severity, enabled, definition FROM rules ORDER BY id"
+            ).fetchall()
+            return [self._row_to_rule(r) for r in rows]
 
     def get_rule(self, rule_id: str) -> dict[str, Any] | None:
-        row = self.conn.execute(
-            "SELECT id, name, description, type, scope, severity, enabled, definition FROM rules WHERE id = ?",
-            (rule_id,),
-        ).fetchone()
-        return self._row_to_rule(row) if row else None
+        with self._lock:
+            row = self.conn.execute(
+                "SELECT id, name, description, type, scope, severity, enabled, definition FROM rules WHERE id = ?",
+                (rule_id,),
+            ).fetchone()
+            return self._row_to_rule(row) if row else None
 
     def create_rule(self, rule: dict[str, Any]) -> dict[str, Any]:
-        with self.conn:
+        with self._lock, self.conn:
             self.conn.execute(
                 """
                 INSERT INTO rules (id, name, description, type, scope, severity, enabled, definition)
@@ -52,7 +55,7 @@ class Repository:
         return self.get_rule(rule["id"])  # type: ignore[return-value]
 
     def update_rule(self, rule_id: str, rule: dict[str, Any]) -> dict[str, Any] | None:
-        with self.conn:
+        with self._lock, self.conn:
             cur = self.conn.execute(
                 """
                 UPDATE rules
@@ -75,7 +78,7 @@ class Repository:
         return self.get_rule(rule_id)
 
     def delete_rule(self, rule_id: str) -> bool:
-        with self.conn:
+        with self._lock, self.conn:
             cur = self.conn.execute("DELETE FROM rules WHERE id = ?", (rule_id,))
         return cur.rowcount > 0
 
@@ -103,7 +106,7 @@ class Repository:
         alerts: list[Alert],
     ) -> int:
         uploaded_at = datetime.now(timezone.utc).isoformat()
-        with self.conn:
+        with self._lock, self.conn:
             cur = self.conn.execute(
                 """
                 INSERT INTO scans (filename, uploaded_at, total_lines, malformed_lines, duration_ms)
@@ -148,59 +151,61 @@ class Repository:
         return scan_id
 
     def list_scans(self) -> list[dict[str, Any]]:
-        rows = self.conn.execute(
-            """
-            SELECT s.id, s.filename, s.uploaded_at, s.total_lines, s.malformed_lines, s.duration_ms,
-                   (SELECT COUNT(*) FROM alerts a WHERE a.scan_id = s.id) AS alert_count
-            FROM scans s
-            ORDER BY s.id DESC
-            """
-        ).fetchall()
-        return [dict(r) for r in rows]
+        with self._lock:
+            rows = self.conn.execute(
+                """
+                SELECT s.id, s.filename, s.uploaded_at, s.total_lines, s.malformed_lines, s.duration_ms,
+                       (SELECT COUNT(*) FROM alerts a WHERE a.scan_id = s.id) AS alert_count
+                FROM scans s
+                ORDER BY s.id DESC
+                """
+            ).fetchall()
+            return [dict(r) for r in rows]
 
     def get_scan_summary(self, scan_id: int) -> dict[str, Any] | None:
-        row = self.conn.execute(
-            "SELECT id, filename, uploaded_at, total_lines, malformed_lines, duration_ms FROM scans WHERE id = ?",
-            (scan_id,),
-        ).fetchone()
-        if not row:
-            return None
+        with self._lock:
+            row = self.conn.execute(
+                "SELECT id, filename, uploaded_at, total_lines, malformed_lines, duration_ms FROM scans WHERE id = ?",
+                (scan_id,),
+            ).fetchone()
+            if not row:
+                return None
 
-        susp_count = self.conn.execute(
-            "SELECT COUNT(*) FROM events WHERE scan_id = ? AND symbol != 'N'",
-            (scan_id,),
-        ).fetchone()[0]
+            susp_count = self.conn.execute(
+                "SELECT COUNT(*) FROM events WHERE scan_id = ? AND symbol != 'N'",
+                (scan_id,),
+            ).fetchone()[0]
 
-        sev_rows = self.conn.execute(
-            "SELECT severity, COUNT(*) AS cnt FROM alerts WHERE scan_id = ? GROUP BY severity",
-            (scan_id,),
-        ).fetchall()
-        alerts_by_severity = {r["severity"]: r["cnt"] for r in sev_rows}
+            sev_rows = self.conn.execute(
+                "SELECT severity, COUNT(*) AS cnt FROM alerts WHERE scan_id = ? GROUP BY severity",
+                (scan_id,),
+            ).fetchall()
+            alerts_by_severity = {r["severity"]: r["cnt"] for r in sev_rows}
 
-        ip_rows = self.conn.execute(
-            """
-            SELECT source_ip, COUNT(*) AS cnt
-            FROM alerts
-            WHERE scan_id = ?
-            GROUP BY source_ip
-            ORDER BY cnt DESC, source_ip ASC
-            LIMIT 10
-            """,
-            (scan_id,),
-        ).fetchall()
-        top_source_ips = [{"source_ip": r["source_ip"], "alert_count": r["cnt"]} for r in ip_rows]
+            ip_rows = self.conn.execute(
+                """
+                SELECT source_ip, COUNT(*) AS cnt
+                FROM alerts
+                WHERE scan_id = ?
+                GROUP BY source_ip
+                ORDER BY cnt DESC, source_ip ASC
+                LIMIT 10
+                """,
+                (scan_id,),
+            ).fetchall()
+            top_source_ips = [{"source_ip": r["source_ip"], "alert_count": r["cnt"]} for r in ip_rows]
 
-        return {
-            "scan_id": row["id"],
-            "filename": row["filename"],
-            "uploaded_at": row["uploaded_at"],
-            "total_lines": row["total_lines"],
-            "malformed_lines": row["malformed_lines"],
-            "suspicious_events": susp_count,
-            "alerts_by_severity": alerts_by_severity,
-            "top_source_ips": top_source_ips,
-            "duration_ms": row["duration_ms"],
-        }
+            return {
+                "scan_id": row["id"],
+                "filename": row["filename"],
+                "uploaded_at": row["uploaded_at"],
+                "total_lines": row["total_lines"],
+                "malformed_lines": row["malformed_lines"],
+                "suspicious_events": susp_count,
+                "alerts_by_severity": alerts_by_severity,
+                "top_source_ips": top_source_ips,
+                "duration_ms": row["duration_ms"],
+            }
 
     def list_alerts(
         self,
@@ -226,16 +231,17 @@ class Repository:
             params.append(rule)
 
         where_sql = " AND ".join(where)
-        rows = self.conn.execute(
-            f"""
-            SELECT id, scan_id, rule_id, rule_name, severity, source_ip,
-                   symbol_sequence, state_trace, line_numbers, raw_lines, description
-            FROM alerts
-            WHERE {where_sql}
-            ORDER BY id ASC
-            """,
-            params,
-        ).fetchall()
+        with self._lock:
+            rows = self.conn.execute(
+                f"""
+                SELECT id, scan_id, rule_id, rule_name, severity, source_ip,
+                       symbol_sequence, state_trace, line_numbers, raw_lines, description
+                FROM alerts
+                WHERE {where_sql}
+                ORDER BY id ASC
+                """,
+                params,
+            ).fetchall()
 
         items = [self._row_to_alert(r) for r in rows]
         if line_start is not None or line_end is not None:
@@ -254,16 +260,17 @@ class Repository:
         return items[offset : offset + limit], total
 
     def get_ip_events(self, scan_id: int, source_ip: str) -> list[dict[str, Any]]:
-        rows = self.conn.execute(
-            """
-            SELECT line_no, timestamp, source_ip, raw, symbol
-            FROM events
-            WHERE scan_id = ? AND source_ip = ?
-            ORDER BY line_no ASC
-            """,
-            (scan_id, source_ip),
-        ).fetchall()
-        return [dict(r) for r in rows]
+        with self._lock:
+            rows = self.conn.execute(
+                """
+                SELECT line_no, timestamp, source_ip, raw, symbol
+                FROM events
+                WHERE scan_id = ? AND source_ip = ?
+                ORDER BY line_no ASC
+                """,
+                (scan_id, source_ip),
+            ).fetchall()
+            return [dict(r) for r in rows]
 
     @staticmethod
     def _row_to_alert(row: Any) -> dict[str, Any]:
