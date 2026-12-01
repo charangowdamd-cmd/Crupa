@@ -1,0 +1,162 @@
+{
+  "available": true,
+  "n_lines": 100000,
+  "repeats": 3,
+  "results": [
+    {
+      "rule_id": "R3",
+      "machine": "NFA",
+      "states": 3,
+      "transitions": 10,
+      "epsilon_transitions": 0,
+      "build_ms": 0.013,
+      "scan_ms": 244.727,
+      "peak_memory_kb": 21877.39,
+      "alerts": 7962
+    },
+    {
+      "rule_id": "R3",
+      "machine": "Subset DFA",
+      "states": 3,
+      "transitions": 18,
+      "epsilon_transitions": 0,
+      "build_ms": 0.057,
+      "scan_ms": 43.327,
+      "peak_memory_kb": 782.52,
+      "alerts": 7962
+    },
+    {
+      "rule_id": "R3",
+      "machine": "Minimised DFA",
+      "states": 3,
+      "transitions": 18,
+      "epsilon_transitions": 0,
+      "build_ms": 0.035,
+      "scan_ms": 53.003,
+      "peak_memory_kb": 782.52,
+      "alerts": 7962
+    },
+    {
+      "rule_id": "R5",
+      "machine": "NFA",
+      "states": 71,
+      "transitions": 152,
+      "epsilon_transitions": 45,
+      "build_ms": 0.373,
+      "scan_ms": 10350.285,
+      "peak_memory_kb": 18.32,
+      "alerts": 4738
+    },
+    {
+      "rule_id": "R5",
+      "machine": "Subset DFA",
+      "states": 32,
+      "transitions": 1248,
+      "epsilon_transitions": 0,
+      "build_ms": 9.175,
+      "scan_ms": 1709.203,
+      "peak_memory_kb": 16.14,
+      "alerts": 4738
+    },
+    {
+      "rule_id": "R5",
+      "machine": "Minimised DFA",
+      "states": 29,
+      "transitions": 1131,
+      "epsilon_transitions": 0,
+      "build_ms": 5.484,
+      "scan_ms": 1730.574,
+      "peak_memory_kb": 16.14,
+      "alerts": 4738
+    },
+    {
+      "rule_id": "R6",
+      "machine": "NFA",
+      "states": 33,
+      "transitions": 47,
+      "epsilon_transitions": 19,
+      "build_ms": 0.566,
+      "scan_ms": 14462.36,
+      "peak_memory_kb": 18.32,
+      "alerts": 9467
+    },
+    {
+      "rule_id": "R6",
+      "machine": "Subset DFA",
+      "states": 14,
+      "transitions": 140,
+      "epsilon_transitions": 0,
+      "build_ms": 2.024,
+      "scan_ms": 675.59,
+      "peak_memory_kb": 16.14,
+      "alerts": 9467
+    },
+    {
+      "rule_id": "R6",
+      "machine": "Minimised DFA",
+      "states": 12,
+      "transitions": 120,
+      "epsilon_transitions": 0,
+      "build_ms": 0.707,
+      "scan_ms": 642.724,
+      "peak_memory_kb": 16.14,
+      "alerts": 9467
+    }
+  ],
+  "blowup": [
+    {
+      "n": 2,
+      "nfa_states": 3,
+      "subset_dfa_states": 4,
+      "minimized_dfa_states": 4
+    },
+    {
+      "n": 3,
+      "nfa_states": 4,
+      "subset_dfa_states": 8,
+      "minimized_dfa_states": 8
+    },
+    {
+      "n": 4,
+      "nfa_states": 5,
+      "subset_dfa_states": 16,
+      "minimized_dfa_states": 16
+    },
+    {
+      "n": 5,
+      "nfa_states": 6,
+      "subset_dfa_states": 32,
+      "minimized_dfa_states": 32
+    },
+    {
+      "n": 6,
+      "nfa_states": 7,
+      "subset_dfa_states": 64,
+      "minimized_dfa_states": 64
+    },
+    {
+      "n": 7,
+      "nfa_states": 8,
+      "subset_dfa_states": 128,
+      "minimized_dfa_states": 128
+    },
+    {
+      "n": 8,
+      "nfa_states": 9,
+      "subset_dfa_states": 256,
+      "minimized_dfa_states": 256
+    },
+    {
+      "n": 9,
+      "nfa_states": 10,
+      "subset_dfa_states": 512,
+      "minimized_dfa_states": 512
+    },
+    {
+      "n": 10,
+      "nfa_states": 11,
+      "subset_dfa_states": 1024,
+      "minimized_dfa_states": 1024
+    }
+  ]
+}
