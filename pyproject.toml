@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "clpd"
+version = "1.1.0"
+description = "Automata-based cybersecurity log pattern detection"
+requires-python = ">=3.10"
+dependencies = ["fastapi>=0.110", "uvicorn>=0.27", "python-multipart>=0.0.9", "reportlab>=4", "PyYAML>=6"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.5", "httpx>=0.27"]
+geoip = ["geoip2>=4"]
+docs = ["mkdocs-material>=9"]
+
+[project.scripts]
+clpd = "app.cli:main"
+
+[project.entry-points."clpd.parsers"]
+# Third-party packages register parser factories in this group.
+
+[tool.setuptools]
+package-dir = {"" = "backend"}
+
+[tool.setuptools.packages.find]
+where = ["backend"]
+
+[tool.setuptools.package-data]
+"app.data.rules" = ["*.json", "ssh/*.json", "web/*.json", "system/*.json"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

@@ -1,0 +1,19 @@
+allowlist:
+  ips: []
+  cidrs: []
+  users: []
+  paths: []
+
+sinks:
+  slack:
+    webhook_env: CRUPA_SLACK_WEBHOOK
+  discord:
+    webhook_env: CRUPA_DISCORD_WEBHOOK
+  telegram:
+    token_env: CRUPA_TELEGRAM_BOT_TOKEN
+    chat_id_env: CRUPA_TELEGRAM_CHAT_ID
+  jsonl:
+    path: /data/crupa-alerts.jsonl
+
+# Optional MaxMind GeoLite2 City database path. No data is bundled.
+# geoip_database: /geoip/GeoLite2-City.mmdb

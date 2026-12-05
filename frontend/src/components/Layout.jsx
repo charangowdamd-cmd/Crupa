@@ -1,45 +1,33 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 
 const NAV_ITEMS = [
-  { to: "/", label: "Overview" },
-  { to: "/analyze", label: "Log Analyzer" },
-  { to: "/results", label: "Detection Results" },
-  { to: "/lab", label: "Automata Lab" },
-  { to: "/rules", label: "Rules Manager" },
-  { to: "/history", label: "History & Comparison" },
+  { to: "/", label: "Dashboard", end: true, icon: "◫" },
+  { to: "/results", label: "Threats", icon: "⌁" },
+  { to: "/analyze", label: "Analyze logs", icon: "⌕" },
+  { to: "/rules", label: "Detection rules", icon: "◈" },
+  { to: "/lab", label: "Automata lab", icon: "◎" },
+  { to: "/history", label: "History & benchmarks", icon: "▤" },
+  { to: "/settings", label: "Response settings", icon: "⚙" },
 ];
 
+const TITLES = { "/": "Threat Center", "/results": "Threats", "/analyze": "Log Analyzer", "/rules": "Detection Rules", "/lab": "Automata Lab", "/history": "History & Benchmarks", "/settings": "Response Settings" };
+
 export default function Layout() {
+  const location = useLocation();
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col md:flex-row">
-      <aside className="w-full md:w-60 shrink-0 border-b md:border-b-0 md:border-r border-slate-800 bg-slate-900/80 p-4">
-        <div className="mb-6">
-          <div className="text-xs font-semibold uppercase tracking-wider text-sky-400">TOC Security</div>
-          <h1 className="text-lg font-bold text-white">CLPD Detector</h1>
-        </div>
-        <nav aria-label="Main navigation" className="flex flex-row md:flex-col gap-1 overflow-x-auto">
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === "/"}
-              className={({ isActive }) =>
-                `whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                  isActive
-                    ? "bg-sky-500/20 text-sky-300 border border-sky-500/40"
-                    : "text-slate-300 hover:bg-slate-800 hover:text-white"
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
+    <div className="app-shell">
+      <aside className="sidebar">
+        <NavLink to="/" className="brand"><span className="brand-mark">◇</span><span className="brand-name">CRUPA<span className="brand-caption">SECURITY OPERATIONS</span></span></NavLink>
+        <div className="workspace-label">WORKSPACE</div>
+        <nav aria-label="Main navigation" className="side-nav">
+          {NAV_ITEMS.map((item) => <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}><span className="nav-icon">{item.icon}</span>{item.label}{item.to === "/results" && <span className="nav-count">Live</span>}</NavLink>)}
         </nav>
+        <div className="sidebar-bottom"><div className="status-dot" />API ready <span>local</span><p>CRUPA · open source<br />Automata-based log detection</p></div>
       </aside>
-      <main className="flex-1 p-4 md:p-6 overflow-x-hidden">
-        <div className="mx-auto max-w-7xl">
-          <Outlet />
-        </div>
+      <main className="main-area">
+        <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{TITLES[location.pathname] || "Security"}</strong></div><div className="topbar-right"><span className="live-indicator"><i /> Detection engine</span><NavLink to="/analyze" className="button button-primary top-action">＋ New scan</NavLink><div className="avatar" title="Local workspace">C</div></div></header>
+        <div className="page-content"><Outlet /></div>
+        <footer className="page-footer">CRUPA <span>·</span> Educational security triage <span>·</span> Matches are indicators, not proof of an attack <span>·</span> Developed by CHARAN GOWDA M D</footer>
       </main>
     </div>
   );

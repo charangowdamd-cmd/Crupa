@@ -1,0 +1,11 @@
+.git
+.pytest_cache
+.ruff_cache
+**/__pycache__
+**/node_modules
+frontend/dist
+backend/clpd.db
+.venv
+venv
+logs
+tests

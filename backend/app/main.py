@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import routes_benchmarks, routes_rules, routes_scans
+from app.api import routes_benchmarks, routes_blocklist, routes_rules, routes_scans, routes_settings
 from app.db import DEFAULT_DB_PATH, Database, Repository
 
 DEFAULT_CORS_ORIGINS = [
@@ -51,6 +51,8 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     app.include_router(routes_scans.router)
     app.include_router(routes_rules.router)
     app.include_router(routes_benchmarks.router)
+    app.include_router(routes_settings.router)
+    app.include_router(routes_blocklist.router)
     return app
 
 

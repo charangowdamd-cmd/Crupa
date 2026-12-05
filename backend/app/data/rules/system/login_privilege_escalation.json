@@ -1,0 +1,33 @@
+{
+  "id": "SEQ-LOGIN-PRIVESC",
+  "name": "Login followed by privilege escalation",
+  "description": "A successful login followed by sudo or su activity for the same user.",
+  "type": "sequence",
+  "scope": "sequence",
+  "severity": "High",
+  "enabled": true,
+  "definition": {
+    "group_by": "user",
+    "window_seconds": 900,
+    "tags": [
+      "T1078",
+      "T1548.003"
+    ],
+    "steps": [
+      {
+        "pattern": "(Accepted (password|publickey)|login successful|authentication succeeded)"
+      },
+      {
+        "pattern": "(sudo:|COMMAND=|session opened for user root| su:).*"
+      }
+    ]
+  },
+  "tags": [
+    "T1078",
+    "T1548.003"
+  ],
+  "references": [
+    "https://attack.mitre.org/"
+  ],
+  "false_positive_note": "Review surrounding activity and validate the source before escalation."
+}

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420" role="img" aria-labelledby="title desc">
+  <title id="title">CRUPA demo placeholder</title>
+  <desc id="desc">Placeholder frame for a future dashboard walkthrough GIF.</desc>
+  <rect width="960" height="420" rx="24" fill="#eef7f4"/>
+  <rect x="45" y="45" width="870" height="330" rx="18" fill="#fff" stroke="#d8e8e2"/>
+  <text x="480" y="190" text-anchor="middle" fill="#145e57" font-family="Arial,sans-serif" font-size="42" font-weight="700">CRUPA</text>
+  <text x="480" y="235" text-anchor="middle" fill="#647b77" font-family="Arial,sans-serif" font-size="18">Demo GIF placeholder · add docs/media/crupa-demo.gif</text>
+  <text x="480" y="285" text-anchor="middle" fill="#9aa9a5" font-family="Arial,sans-serif" font-size="13">Explainable log detection · bounded sequence rules · analyst-reviewed response</text>
+</svg>

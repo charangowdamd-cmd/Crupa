@@ -18,6 +18,9 @@ class LogEvent:
     message: str
     raw: str
     status_code: int | None = None
+    user: str | None = None
+    method: str | None = None
+    path: str | None = None
 
 
 @dataclass(frozen=True)

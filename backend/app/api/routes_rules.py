@@ -91,6 +91,15 @@ def get_rule_automaton(rule_id: str, repo: Repository = Depends(get_repo)) -> di
     if rule_row is None:
         raise HTTPException(status_code=404, detail=f"Rule {rule_id!r} not found.")
     compiled = compile_rule(rule_row)
+    if compiled.automaton is None:
+        return {
+            "rule_id": compiled.id,
+            "rule_name": compiled.name,
+            "rule_type": compiled.rule_type,
+            "steps": compiled.raw_definition.get("steps", []),
+            "group_by": compiled.raw_definition.get("group_by", "src_ip"),
+            "window_seconds": compiled.raw_definition.get("window_seconds"),
+        }
     data = compiled.automaton.to_json()
     data["rule_id"] = compiled.id
     data["rule_name"] = compiled.name

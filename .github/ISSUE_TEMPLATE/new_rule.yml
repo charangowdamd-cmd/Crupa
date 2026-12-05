@@ -1,0 +1,27 @@
+name: New rule request
+description: Propose a detection rule with evidence and false-positive notes
+labels: [new-rule]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Rule name and category
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Positive and benign examples
+      description: Use sanitized synthetic log lines only.
+    validations:
+      required: true
+  - type: input
+    id: attack
+    attributes:
+      label: MITRE ATT&CK technique IDs
+  - type: textarea
+    id: false_positive
+    attributes:
+      label: Expected false positives
+    validations:
+      required: true

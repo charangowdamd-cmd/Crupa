@@ -10,6 +10,7 @@ from .log_parser import (
     parse_stream,
 )
 from .tokenizer import DEFAULT_HTTP_STATUS_MAP, DEFAULT_KEYWORDS, Tokenizer
+from .plugins import AccessLogParser, AuthLogParser, JSONLinesParser, LogParser, ParserRegistry, SyslogParser
 
 __all__ = [
     "LogEvent",
@@ -22,4 +23,5 @@ __all__ = [
     "iter_parsed_lines",
     "parse_stream",
     "parse_file",
+    "LogParser", "ParserRegistry", "AccessLogParser", "AuthLogParser", "SyslogParser", "JSONLinesParser",
 ]

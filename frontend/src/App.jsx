@@ -9,6 +9,7 @@ const DetectionResultsPage = lazy(() => import("./pages/DetectionResultsPage"));
 const AutomataLabPage = lazy(() => import("./pages/AutomataLabPage"));
 const RulesManagerPage = lazy(() => import("./pages/RulesManagerPage"));
 const HistoryComparisonPage = lazy(() => import("./pages/HistoryComparisonPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 
 export default function App() {
   return (
@@ -63,6 +64,7 @@ export default function App() {
               </Suspense>
             }
           />
+          <Route path="/settings" element={<Suspense fallback={<LoadingState message="Loading settings..." />}><SettingsPage /></Suspense>} />
         </Route>
       </Routes>
     </BrowserRouter>

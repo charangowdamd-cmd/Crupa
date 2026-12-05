@@ -1,0 +1,102 @@
+[
+  {
+    "id": "SSH-SPRAY-01",
+    "name": "SSH password spray activity",
+    "description": "SSH authentication failure marker for password-spray review.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "High",
+    "enabled": true,
+    "tags": [
+      "T1110.003"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1110/003/"
+    ],
+    "false_positive_note": "Could be an authorized assessment or an incorrectly configured service.",
+    "definition": {
+      "pattern": "Failed password for .* from ",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "SSH-ROOT-01",
+    "name": "Direct SSH root login",
+    "description": "SSH login attempt targets the privileged root account.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "High",
+    "enabled": true,
+    "tags": [
+      "T1078.003"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1078/003/"
+    ],
+    "false_positive_note": "Some controlled environments intentionally permit direct root access.",
+    "definition": {
+      "pattern": "(Accepted|Failed) password for root from ",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "SSH-INVALID-USER",
+    "name": "SSH invalid account probing",
+    "description": "SSH authentication references an invalid username.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "Medium",
+    "enabled": true,
+    "tags": [
+      "T1589.003"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1589/003/"
+    ],
+    "false_positive_note": "Typographical errors can generate isolated matches.",
+    "definition": {
+      "pattern": "invalid user [A-Za-z0-9_.-]+ from ",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "SSH-KEY-CHANGE",
+    "name": "SSH authorized key modification",
+    "description": "System log indicates an SSH authorized_keys file was modified.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "High",
+    "enabled": true,
+    "tags": [
+      "T1098.004"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1098/004/"
+    ],
+    "false_positive_note": "Expected during approved key provisioning and rotation.",
+    "definition": {
+      "pattern": "authorized_keys.*(written|modified|changed)|((written|modified|changed).*authorized_keys)",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "SSH-FAILURE-01",
+    "name": "SSH authentication failure",
+    "description": "Identifies individual SSH password authentication failures for triage.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "Low",
+    "enabled": true,
+    "tags": [
+      "T1110.001"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1110/001/"
+    ],
+    "false_positive_note": "Individual failures are common and should be interpreted in context.",
+    "definition": {
+      "pattern": "sshd.*Failed password",
+      "ignore_case": true
+    }
+  }
+]

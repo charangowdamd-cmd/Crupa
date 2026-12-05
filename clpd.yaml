@@ -1,0 +1,8 @@
+{
+  "allowlist": {"ips": [], "cidrs": [], "users": [], "paths": []},
+  "sinks": {
+    "slack": {"webhook_env": "CRUPA_SLACK_WEBHOOK"},
+    "discord": {"webhook_env": "CRUPA_DISCORD_WEBHOOK"},
+    "telegram": {"token_env": "CRUPA_TELEGRAM_BOT_TOKEN", "chat_id_env": "CRUPA_TELEGRAM_CHAT_ID"}
+  }
+}

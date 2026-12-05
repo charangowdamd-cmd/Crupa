@@ -1,0 +1,50 @@
+[
+  {
+    "lines": 10000,
+    "stage": "parser:access",
+    "events": 10000,
+    "seconds": 0.3264,
+    "lines_per_second": 30640,
+    "peak_mib": 0.002
+  },
+  {
+    "lines": 10000,
+    "stage": "parser:auth",
+    "events": 10000,
+    "seconds": 0.2936,
+    "lines_per_second": 34062,
+    "peak_mib": 0.002
+  },
+  {
+    "lines": 10000,
+    "stage": "parser:json",
+    "events": 10000,
+    "seconds": 0.3063,
+    "lines_per_second": 32653,
+    "peak_mib": 0.002
+  },
+  {
+    "lines": 10000,
+    "stage": "parser:legacy",
+    "events": 10000,
+    "seconds": 0.2297,
+    "lines_per_second": 43538,
+    "peak_mib": 0.001
+  },
+  {
+    "lines": 10000,
+    "stage": "parser:syslog",
+    "events": 10000,
+    "seconds": 0.089,
+    "lines_per_second": 112300,
+    "peak_mib": 0.003
+  },
+  {
+    "lines": 10000,
+    "stage": "full-pipeline",
+    "events": 10000,
+    "seconds": 15.5541,
+    "lines_per_second": 643,
+    "peak_mib": 5.755
+  }
+]

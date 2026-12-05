@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,8 @@ from fastapi.responses import Response
 
 from app.automata import DFA, NFA, RegexCompiler, entered_accepting_steps
 from app.db import Repository
+from app.config import load_config
+from app.enrichment import get_geoip_enricher
 from app.detection import PerIPDetector, compile_rule
 from app.parser import Tokenizer, parse_stream
 
@@ -93,7 +96,8 @@ async def create_scan(
     parsed = parse_stream(text.splitlines())
     tokenizer = Tokenizer()
     compiled_rules = [compile_rule(r) for r in repo.list_rules()]
-    detector = PerIPDetector(compiled_rules, tokenizer=tokenizer)
+    config = load_config()
+    detector = PerIPDetector(compiled_rules, tokenizer=tokenizer, allowlist=config.get("allowlist", {}))
 
     stored_events: list[tuple[int, str, str, str, str]] = []
     all_alerts = []
@@ -101,6 +105,11 @@ async def create_scan(
         sym = tokenizer.tokenize(ev)
         stored_events.append((ev.line_no, ev.timestamp, ev.source_ip, ev.raw, sym))
         all_alerts.extend(detector.process_event(ev))
+
+    geoip_database = config.get("geoip_database")
+    if geoip_database:
+        enricher = get_geoip_enricher(str(geoip_database))
+        all_alerts = [replace(alert, geoip=enricher.lookup(alert.source_ip)) for alert in all_alerts]
 
     duration_ms = (time.perf_counter() - t0) * 1000.0
     scan_id = repo.save_scan(
@@ -110,6 +119,7 @@ async def create_scan(
         duration_ms=duration_ms,
         events=stored_events,
         alerts=all_alerts,
+        suppressed_count=detector.suppressed_count,
     )
     summary = repo.get_scan_summary(scan_id)
     assert summary is not None

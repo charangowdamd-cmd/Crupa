@@ -11,7 +11,14 @@
       "template": "consecutive_symbol",
       "symbol": "F",
       "threshold": 3
-    }
+    },
+    "tags": [
+      "T1110.001"
+    ],
+    "references": [
+      "https://attack.mitre.org/"
+    ],
+    "false_positive_note": "Review surrounding activity and validate the source before escalation."
   },
   {
     "id": "R2",
@@ -26,7 +33,14 @@
       "symbol": "D",
       "reset_symbol": "S",
       "threshold": 3
-    }
+    },
+    "tags": [
+      "T1110"
+    ],
+    "references": [
+      "https://attack.mitre.org/"
+    ],
+    "false_positive_note": "Review surrounding activity and validate the source before escalation."
   },
   {
     "id": "R3",
@@ -37,26 +51,65 @@
     "severity": "High",
     "enabled": true,
     "definition": {
-      "states": ["q0", "q1", "q2"],
-      "alphabet": ["S", "F", "D", "I", "T", "N"],
+      "states": [
+        "q0",
+        "q1",
+        "q2"
+      ],
+      "alphabet": [
+        "S",
+        "F",
+        "D",
+        "I",
+        "T",
+        "N"
+      ],
       "transitions": {
         "q0": {
-          "S": ["q0"],
-          "F": ["q0", "q1"],
-          "D": ["q0"],
-          "I": ["q0"],
-          "T": ["q0"],
-          "N": ["q0"]
+          "S": [
+            "q0"
+          ],
+          "F": [
+            "q0",
+            "q1"
+          ],
+          "D": [
+            "q0"
+          ],
+          "I": [
+            "q0"
+          ],
+          "T": [
+            "q0"
+          ],
+          "N": [
+            "q0"
+          ]
         },
         "q1": {
-          "N": ["q1"],
-          "D": ["q2"],
-          "I": ["q2"]
+          "N": [
+            "q1"
+          ],
+          "D": [
+            "q2"
+          ],
+          "I": [
+            "q2"
+          ]
         }
       },
       "start_state": "q0",
-      "accepting_states": ["q2"]
-    }
+      "accepting_states": [
+        "q2"
+      ]
+    },
+    "tags": [
+      "T1190"
+    ],
+    "references": [
+      "https://attack.mitre.org/"
+    ],
+    "false_positive_note": "Review surrounding activity and validate the source before escalation."
   },
   {
     "id": "R4",
@@ -67,18 +120,75 @@
     "severity": "Critical",
     "enabled": true,
     "definition": {
-      "states": ["q0", "q1", "q2", "q3", "q4"],
-      "alphabet": ["S", "F", "D", "I", "T", "N"],
+      "states": [
+        "q0",
+        "q1",
+        "q2",
+        "q3",
+        "q4"
+      ],
+      "alphabet": [
+        "S",
+        "F",
+        "D",
+        "I",
+        "T",
+        "N"
+      ],
       "transitions": {
-        "q0": {"S": "q0", "F": "q1", "D": "q0", "I": "q0", "T": "q0", "N": "q0"},
-        "q1": {"S": "q0", "F": "q2", "D": "q0", "I": "q0", "T": "q0", "N": "q0"},
-        "q2": {"S": "q0", "F": "q3", "D": "q0", "I": "q0", "T": "q0", "N": "q0"},
-        "q3": {"S": "q4", "F": "q3", "D": "q0", "I": "q0", "T": "q0", "N": "q0"},
-        "q4": {"S": "q0", "F": "q1", "D": "q0", "I": "q0", "T": "q0", "N": "q0"}
+        "q0": {
+          "S": "q0",
+          "F": "q1",
+          "D": "q0",
+          "I": "q0",
+          "T": "q0",
+          "N": "q0"
+        },
+        "q1": {
+          "S": "q0",
+          "F": "q2",
+          "D": "q0",
+          "I": "q0",
+          "T": "q0",
+          "N": "q0"
+        },
+        "q2": {
+          "S": "q0",
+          "F": "q3",
+          "D": "q0",
+          "I": "q0",
+          "T": "q0",
+          "N": "q0"
+        },
+        "q3": {
+          "S": "q4",
+          "F": "q3",
+          "D": "q0",
+          "I": "q0",
+          "T": "q0",
+          "N": "q0"
+        },
+        "q4": {
+          "S": "q0",
+          "F": "q1",
+          "D": "q0",
+          "I": "q0",
+          "T": "q0",
+          "N": "q0"
+        }
       },
       "start_state": "q0",
-      "accepting_states": ["q4"]
-    }
+      "accepting_states": [
+        "q4"
+      ]
+    },
+    "tags": [
+      "T1078"
+    ],
+    "references": [
+      "https://attack.mitre.org/"
+    ],
+    "false_positive_note": "Review surrounding activity and validate the source before escalation."
   },
   {
     "id": "R5",
@@ -91,7 +201,14 @@
     "definition": {
       "pattern": "(union\\s+select|or\\s+1=1|'--|drop\\s+table)",
       "ignore_case": true
-    }
+    },
+    "tags": [
+      "T1190"
+    ],
+    "references": [
+      "https://attack.mitre.org/"
+    ],
+    "false_positive_note": "Review surrounding activity and validate the source before escalation."
   },
   {
     "id": "R6",
@@ -104,6 +221,13 @@
     "definition": {
       "pattern": "(\\.\\./|\\.\\.\\\\|%2e%2e%2f)",
       "ignore_case": true
-    }
+    },
+    "tags": [
+      "T1083"
+    ],
+    "references": [
+      "https://attack.mitre.org/"
+    ],
+    "false_positive_note": "Review surrounding activity and validate the source before escalation."
   }
 ]

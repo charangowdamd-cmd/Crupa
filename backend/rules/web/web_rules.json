@@ -1,0 +1,185 @@
+[
+  {
+    "id": "WEB-XSS-01",
+    "name": "Cross-site scripting probe",
+    "description": "Request contains script or event-handler markup associated with reflected XSS testing.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "High",
+    "enabled": true,
+    "tags": [
+      "T1190"
+    ],
+    "references": [
+      "https://owasp.org/www-community/attacks/xss/"
+    ],
+    "false_positive_note": "May match security testing or documentation traffic.",
+    "definition": {
+      "pattern": "(<script|javascript:|onerror=)",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "WEB-CMD-01",
+    "name": "Command injection probe",
+    "description": "Request contains shell separators followed by common command utilities.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "Critical",
+    "enabled": true,
+    "tags": [
+      "T1059",
+      "T1190"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1059/"
+    ],
+    "false_positive_note": "May match legitimate command examples in query data.",
+    "definition": {
+      "pattern": "(;|\\||&&)\\s*(whoami|id|uname|cat|wget|curl)",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "WEB-SCAN-01",
+    "name": "Directory enumeration burst",
+    "description": "Repeated requests to common discovery paths suggest automated content enumeration.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "Medium",
+    "enabled": true,
+    "tags": [
+      "T1595.003"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1595/003/"
+    ],
+    "false_positive_note": "Authorized vulnerability scanners produce similar requests.",
+    "definition": {
+      "pattern": "/(admin|backup|config|phpmyadmin|\\.git|\\.env)(/|\\?|\\s)",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "WEB-UA-01",
+    "name": "Known scanner user agent",
+    "description": "Request user agent identifies a common web scanner.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "Low",
+    "enabled": true,
+    "tags": [
+      "T1595"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1595/"
+    ],
+    "false_positive_note": "Can be expected from approved security assessment tooling.",
+    "definition": {
+      "pattern": "(sqlmap|nikto|nmap|masscan|acunetix)",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "WEB-SHELL-01",
+    "name": "Web shell access attempt",
+    "description": "Request targets common web shell filenames.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "Critical",
+    "enabled": true,
+    "tags": [
+      "T1505.003"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1505/003/"
+    ],
+    "false_positive_note": "May match honeypot or research URLs.",
+    "definition": {
+      "pattern": "/(cmd|shell|ws|wso|c99|r57)\\.php",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "WEB-SENSITIVE-01",
+    "name": "Sensitive file probing",
+    "description": "Request probes environment, VCS, or common CMS login files.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "High",
+    "enabled": true,
+    "tags": [
+      "T1595.003",
+      "T1083"
+    ],
+    "references": [
+      "https://owasp.org/www-project-web-security-testing-guide/"
+    ],
+    "false_positive_note": "Expected on public WordPress deployments for wp-login paths.",
+    "definition": {
+      "pattern": "/(\\.env|\\.git|wp-login\\.php)(/|\\?|\\s|$)",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "WEB-UA-ANOMALY",
+    "name": "Suspicious user-agent anomaly",
+    "description": "Request uses an absent or generic automation user agent.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "Low",
+    "enabled": true,
+    "tags": [
+      "T1036"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1036/"
+    ],
+    "false_positive_note": "API clients and health checks may omit user-agent headers.",
+    "definition": {
+      "pattern": "User-Agent: curl|User-Agent: python-requests|User-Agent: Go-http-client|user-agent=",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "WEB-AUTH-DENY",
+    "name": "Repeated unauthorized or forbidden response",
+    "description": "A single access log line indicates repeated unauthorized/forbidden activity marker.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "Medium",
+    "enabled": true,
+    "tags": [
+      "T1110"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1110/"
+    ],
+    "false_positive_note": "Expected when users repeatedly submit stale credentials.",
+    "definition": {
+      "pattern": "HTTP (401|403)",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "WEB-PORT-SCAN",
+    "name": "HTTP port or service scan signature",
+    "description": "Request contains a common scanner service-probe URI.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "Medium",
+    "enabled": true,
+    "tags": [
+      "T1046",
+      "T1595"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1046/"
+    ],
+    "false_positive_note": "May match internal monitoring or authorized service discovery.",
+    "definition": {
+      "pattern": "(\\x00|/HNAP1|/sdk/|/boaform/)",
+      "ignore_case": true
+    }
+  }
+]

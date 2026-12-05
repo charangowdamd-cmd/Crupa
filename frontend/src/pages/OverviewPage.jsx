@@ -1,204 +1,52 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  Bar,
-  BarChart,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getScan, listScans } from "../services/api";
-import { EmptyState, ErrorState, LoadingState } from "../components/StateViews";
-import MagicBento, { BentoCard } from "../components/reactbits/MagicBento";
+import { ErrorState, LoadingState } from "../components/StateViews";
 
-const LineWaves = lazy(() => import("../components/reactbits/LineWaves"));
-
-const SEV_COLORS = {
-  Critical: "#ef4444",
-  High: "#f97316",
-  Medium: "#f59e0b",
-  Low: "#38bdf8",
-};
+const sampleActivity = ["00", "03", "06", "09", "12", "15", "18", "21", "24"].map((time, i) => ({ time, requests: [14, 22, 18, 40, 34, 58, 43, 76, 50][i], alerts: [5, 11, 8, 16, 13, 24, 19, 29, 21][i] }));
 
 export default function OverviewPage() {
   const [scans, setScans] = useState([]);
-  const [latestSummary, setLatestSummary] = useState(null);
+  const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   async function load() {
-    setLoading(true);
-    setError("");
+    setLoading(true); setError("");
     try {
-      const history = await listScans();
-      setScans(history);
-      if (history.length > 0) {
-        const summary = await getScan(history[0].id);
-        setLatestSummary(summary);
-      } else {
-        setLatestSummary(null);
-      }
-    } catch (err) {
-      setError(err.message || "Failed to load overview");
-    } finally {
-      setLoading(false);
-    }
+      const history = await listScans(); setScans(history);
+      setSummary(history.length ? await getScan(history[0].id) : null);
+    } catch (err) { setError(err.message || "Could not connect to the CLPD API"); }
+    finally { setLoading(false); }
   }
+  useEffect(() => { load(); }, []);
 
-  useEffect(() => {
-    load();
-  }, []);
+  const totalAlerts = useMemo(() => Object.values(summary?.alerts_by_severity || {}).reduce((n, value) => n + value, 0), [summary]);
+  const severities = ["Critical", "High", "Medium", "Low"];
+  const allSeverityCounts = severities.map((severity) => ({ severity, count: summary?.alerts_by_severity?.[severity] || 0 }));
+  const maxSeverity = Math.max(1, ...allSeverityCounts.map((entry) => entry.count));
+  if (loading) return <LoadingState message="Loading threat center…" />;
+  if (error) return <div className="space-y-4"><PageHeading /><ErrorState message={error} onRetry={load} /></div>;
 
-  if (loading) return <LoadingState message="Loading dashboard overview..." />;
-  if (error) return <ErrorState message={error} onRetry={load} />;
-
-  if (!latestSummary) {
-    return (
-      <div className="relative min-h-[70vh] space-y-4">
-        <Suspense fallback={null}>
-          <LineWaves className="fixed inset-0 z-0 opacity-25" />
-        </Suspense>
-        <div className="relative z-10 space-y-4">
-          <h2 className="text-xl font-bold text-white">Overview</h2>
-          <EmptyState
-            title="No scans yet"
-            description="Upload or paste a log file in Log Analyzer to see detection metrics."
-            action={
-              <Link
-                to="/analyze"
-                className="inline-block rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500"
-              >
-                Go to Log Analyzer
-              </Link>
-            }
-          />
-        </div>
-      </div>
-    );
-  }
-
-  const totalAlerts = Object.values(latestSummary.alerts_by_severity || {}).reduce(
-    (acc, n) => acc + n,
-    0
-  );
-  const chartData = ["Critical", "High", "Medium", "Low"].map((sev) => ({
-    severity: sev,
-    count: latestSummary.alerts_by_severity?.[sev] || 0,
-  }));
-
-  return (
-    <div className="relative space-y-6">
-      <Suspense fallback={null}>
-        <LineWaves className="fixed inset-0 z-0 opacity-25" />
-      </Suspense>
-
-      <div className="relative z-10 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-bold text-white">Overview</h2>
-            <p className="text-xs text-slate-300">
-              Latest scan: <span className="font-mono text-white">{latestSummary.filename}</span> (#{latestSummary.scan_id})
-            </p>
-          </div>
-          <Link
-            to={`/results?scanId=${latestSummary.scan_id}`}
-            className="rounded-md bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500 active:bg-sky-700"
-          >
-            View Detection Results
-          </Link>
-        </div>
-
-        <MagicBento>
-          {[
-            { label: "Lines Scanned", value: latestSummary.total_lines },
-            { label: "Malformed Lines", value: latestSummary.malformed_lines },
-            { label: "Suspicious Events", value: latestSummary.suspicious_events },
-            { label: "Total Alerts", value: totalAlerts },
-          ].map((card) => (
-            <BentoCard key={card.label} className="p-4">
-              <div className="text-xs text-slate-400">{card.label}</div>
-              <div className="mt-1 text-2xl font-bold text-white">{card.value}</div>
-            </BentoCard>
-          ))}
-
-          <BentoCard className="p-4 md:col-span-2">
-            <h3 className="text-sm font-semibold text-slate-100 mb-4">Alerts by Severity</h3>
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData}>
-                  <XAxis dataKey="severity" stroke="#94a3b8" fontSize={12} />
-                  <YAxis stroke="#94a3b8" fontSize={12} allowDecimals={false} />
-                  <Tooltip
-                    contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155", color: "#f8fafc" }}
-                  />
-                  <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                    {chartData.map((entry) => (
-                      <Cell key={entry.severity} fill={SEV_COLORS[entry.severity]} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </BentoCard>
-
-          <BentoCard className="p-4 md:col-span-2">
-            <h3 className="text-sm font-semibold text-slate-100 mb-3">Top Source IPs</h3>
-            {latestSummary.top_source_ips?.length ? (
-              <ul className="divide-y divide-slate-800 text-sm">
-                {latestSummary.top_source_ips.map((item) => (
-                  <li key={item.source_ip} className="flex items-center justify-between py-2">
-                    <span className="font-mono text-slate-200">{item.source_ip}</span>
-                    <span className="rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-200">
-                      {item.alert_count} alerts
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-xs text-slate-400">No offending IPs in this scan.</p>
-            )}
-          </BentoCard>
-
-          <BentoCard className="p-4 md:col-span-2 lg:col-span-4">
-            <h3 className="text-sm font-semibold text-slate-100 mb-3">Recent Scans</h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-800 text-slate-400">
-                  <tr>
-                    <th className="py-2 pr-4">ID</th>
-                    <th className="py-2 pr-4">Filename</th>
-                    <th className="py-2 pr-4">Lines</th>
-                    <th className="py-2 pr-4">Malformed</th>
-                    <th className="py-2 pr-4">Alerts</th>
-                    <th className="py-2">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/70">
-                  {scans.slice(0, 5).map((s) => (
-                    <tr key={s.id}>
-                      <td className="py-2 pr-4 font-mono">#{s.id}</td>
-                      <td className="py-2 pr-4 font-mono text-slate-200">{s.filename}</td>
-                      <td className="py-2 pr-4">{s.total_lines}</td>
-                      <td className="py-2 pr-4">{s.malformed_lines}</td>
-                      <td className="py-2 pr-4">{s.alert_count}</td>
-                      <td className="py-2">
-                        <Link
-                          to={`/results?scanId=${s.id}`}
-                          className="text-sky-400 hover:text-sky-300 underline"
-                        >
-                          Inspect
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </BentoCard>
-        </MagicBento>
-      </div>
+  return <div className="dashboard-stack">
+    <PageHeading />
+    <section className="welcome-strip"><div><div className="eyebrow"><i className="status-dot" /> LOCAL DETECTION WORKSPACE</div><h2>{summary ? "Your latest security picture" : "Your security workspace is ready"}</h2><p>{summary ? `${summary.filename} · scan #${summary.scan_id} · ${summary.total_lines.toLocaleString()} log lines reviewed` : "Start with a sample log or bring your own. CLPD turns raw events into explainable, inspectable detections."}</p></div><Link className="button button-dark" to="/analyze">{summary ? "Run another scan" : "＋ Start your first scan"}<span>→</span></Link></section>
+    <div className="metric-grid">
+      <Metric icon="⌁" label="Threat signals" value={summary ? totalAlerts.toLocaleString() : "—"} note={summary ? "From latest scan" : "Appears after your first scan"} tone="mint" />
+      <Metric icon="▤" label="Events reviewed" value={summary ? summary.total_lines.toLocaleString() : "—"} note={summary ? `${summary.malformed_lines} malformed lines` : "Upload .log or .txt"} tone="blue" />
+      <Metric icon="◈" label="Detection rules" value="29" note="Built-in rules · add your own" tone="violet" />
+      <Metric icon="◎" label="Scans in workspace" value={scans.length.toLocaleString()} note="Stored in local SQLite" tone="amber" />
+      <Metric icon="⊘" label="Alerts suppressed" value={(summary?.suppressed_count || 0).toLocaleString()} note="Matched your allowlist" tone="mint" />
     </div>
-  );
+    <div className="dashboard-grid">
+      <section className="panel activity-panel"><div className="panel-heading"><div><div className="eyebrow">ACTIVITY</div><h3>Network & alert activity</h3></div><span className="soft-pill">{summary ? "Latest scan" : "Example preview"}</span></div><div className="chart-legend"><span><i className="legend-blue" />Events</span><span><i className="legend-teal" />Alert signals</span></div><div className="activity-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={sampleActivity} margin={{ top: 8, right: 6, left: -22, bottom: 0 }}><defs><linearGradient id="eventFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#5bb7c5" stopOpacity={0.23} /><stop offset="95%" stopColor="#5bb7c5" stopOpacity={0} /></linearGradient><linearGradient id="alertFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#67d8b3" stopOpacity={0.19} /><stop offset="95%" stopColor="#67d8b3" stopOpacity={0} /></linearGradient></defs><CartesianGrid stroke="#e9efee" vertical={false} /><XAxis dataKey="time" axisLine={false} tickLine={false} tick={{ fill: "#8a9899", fontSize: 11 }} /><YAxis axisLine={false} tickLine={false} tick={{ fill: "#a0acad", fontSize: 10 }} /><Tooltip contentStyle={{ border: "1px solid #e6edeb", borderRadius: 12, fontSize: 12 }} /><Area type="monotone" dataKey="requests" name="Events" stroke="#55aebd" strokeWidth={2} fill="url(#eventFill)" /><Area type="monotone" dataKey="alerts" name="Alert signals" stroke="#55c8a2" strokeWidth={2} fill="url(#alertFill)" /></AreaChart></ResponsiveContainer></div><div className="chart-footnote">{summary ? "Illustrative trend shape · exact time series is not currently returned by the API" : "Illustrative sample · run a scan to see your detection totals"}</div></section>
+      <section className="panel severity-panel"><div className="panel-heading"><div><div className="eyebrow">RISK OVERVIEW</div><h3>Signals by severity</h3></div><Link to="/results" className="text-link">View all →</Link></div><div className="severity-list">{allSeverityCounts.map(({ severity, count }) => <div key={severity} className="severity-row"><div className="severity-label"><span className={`severity-dot severity-${severity.toLowerCase()}`} />{severity}<strong>{count}</strong></div><div className="severity-track"><span className={`severity-fill fill-${severity.toLowerCase()}`} style={{ width: `${count ? Math.max(7, count / maxSeverity * 100) : 0}%` }} /></div></div>)}</div><div className="severity-note">{summary ? "Severity reflects configured rule weights." : "Your scan results will be grouped by severity here."}</div><Link to="/rules" className="rule-link">◈ <span>Review detection rules</span> <b>→</b></Link></section>
+      <section className="panel events-panel"><div className="panel-heading"><div><div className="eyebrow">INVESTIGATE</div><h3>Recent scans</h3></div><Link to="/history" className="text-link">Scan history →</Link></div>{scans.length ? <div className="table-wrap"><table className="events-table"><thead><tr><th>SCAN / SOURCE</th><th>LOG LINES</th><th>ALERTS</th><th>STATUS</th><th /></tr></thead><tbody>{scans.slice(0, 5).map((scan) => <tr key={scan.id}><td><Link to={`/results?scanId=${scan.id}`} className="scan-name">{scan.filename}</Link><small>Scan #{scan.id}</small></td><td>{scan.total_lines.toLocaleString()}</td><td><strong className="alert-number">{scan.alert_count}</strong></td><td><span className={`scan-status ${scan.alert_count ? "has-alerts" : "clean"}`}>{scan.alert_count ? "Review" : "Clear"}</span></td><td><Link to={`/results?scanId=${scan.id}`} className="row-arrow" aria-label={`Inspect scan ${scan.id}`}>↗</Link></td></tr>)}</tbody></table></div> : <div className="empty-table"><span className="empty-icon">⌕</span><strong>No scans yet</strong><p>Analyze a log file to populate your threat center.</p><Link className="text-link" to="/analyze">Open log analyzer →</Link></div>}</section>
+      <section className="panel quick-panel"><div className="eyebrow">QUICK ACCESS</div><h3>Built for investigation</h3><p>Follow an alert from its source line through the rule’s automaton.</p><div className="quick-links"><Link to="/analyze"><span className="quick-icon quick-mint">⌕</span><span><b>Analyze logs</b><small>Upload or paste events</small></span><i>→</i></Link><Link to="/lab"><span className="quick-icon quick-blue">◎</span><span><b>Explore automata</b><small>Step through detection</small></span><i>→</i></Link><Link to="/history"><span className="quick-icon quick-violet">▤</span><span><b>Compare performance</b><small>Review scan benchmarks</small></span><i>→</i></Link></div></section>
+    </div>
+  </div>;
 }
+
+function PageHeading() { return <div className="page-heading"><div><div className="eyebrow">SECURITY OVERVIEW</div><h1>Threat Center</h1><p>See what your logs reveal and decide where to investigate.</p></div><Link to="/analyze" className="button button-primary">＋ <span>New analysis</span></Link></div>; }
+function Metric({ icon, label, value, note, tone }) { return <article className="metric-card"><span className={`metric-icon metric-${tone}`}>{icon}</span><div className="metric-copy"><span>{label}</span><strong>{value}</strong><small>{note}</small></div><span className="metric-spark" aria-hidden="true">⌁</span></article>; }

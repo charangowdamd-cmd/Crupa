@@ -92,6 +92,7 @@ def test_alert_filters_trace_and_exports(client: TestClient):
     # Filter by severity, ip, rule, line range, and pagination
     all_alerts = client.get(f"/api/scans/{scan_id}/alerts").json()
     assert all_alerts["total"] >= 5
+    assert all_alerts["items"][0]["trace"]
 
     r1_only = client.get(
         f"/api/scans/{scan_id}/alerts",

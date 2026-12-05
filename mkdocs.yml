@@ -1,0 +1,15 @@
+site_name: CRUPA
+site_description: Explainable, automata-based security log detection
+docs_dir: docs
+theme:
+  name: material
+nav:
+  - Home: index.md
+  - Installation: installation.md
+  - CLI reference: cli.md
+  - Rule format: adding-rules.md
+  - Sequence rules: sequence-rules.md
+  - Parser plugins: parser-plugins.md
+  - Architecture: architecture.md
+  - Automata design: automata_design.md
+  - Evaluation: evaluation.md

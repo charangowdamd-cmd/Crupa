@@ -98,3 +98,20 @@ export function simulateRule(ruleId, symbols) {
 export function getBenchmarks() {
   return request("/api/benchmarks");
 }
+
+export function getSettings() {
+  return request("/api/settings");
+}
+
+export function saveAllowlist(allowlist) {
+  return request("/api/settings/allowlist", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(allowlist),
+  });
+}
+
+export function getBlocklistUrl(params = {}) {
+  const query = new URLSearchParams(params);
+  return `${API_BASE}/api/blocklist/export?${query.toString()}`;
+}

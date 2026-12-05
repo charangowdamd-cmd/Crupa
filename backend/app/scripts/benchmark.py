@@ -221,7 +221,7 @@ def run_benchmarks(n_lines: int = 100_000, repeats: int = 3) -> dict[str, Any]:
                 "epsilon_transitions": n_ep,
                 "build_ms": b_nfa_ms,
                 "scan_ms": s_nfa_ms,
-                "peak_memory_kb": _measure_peak_kb(lambda m=nfa, ec=eps_cache: sum(1 for l in raw_lines[:2000] if _nfa_search_line(m, l, ec))),
+                "peak_memory_kb": _measure_peak_kb(lambda m=nfa, ec=eps_cache: sum(1 for line in raw_lines[:2000] if _nfa_search_line(m, line, ec))),
                 "alerts": nfa_matches,
             },
             {
@@ -232,7 +232,7 @@ def run_benchmarks(n_lines: int = 100_000, repeats: int = 3) -> dict[str, Any]:
                 "epsilon_transitions": 0,
                 "build_ms": b_dfa_ms,
                 "scan_ms": s_dfa_ms,
-                "peak_memory_kb": _measure_peak_kb(lambda d=dfa: sum(1 for l in raw_lines[:2000] if compiler.search(d, l))),
+                "peak_memory_kb": _measure_peak_kb(lambda d=dfa: sum(1 for line in raw_lines[:2000] if compiler.search(d, line))),
                 "alerts": dfa_matches,
             },
             {
@@ -243,7 +243,7 @@ def run_benchmarks(n_lines: int = 100_000, repeats: int = 3) -> dict[str, Any]:
                 "epsilon_transitions": 0,
                 "build_ms": b_min_ms,
                 "scan_ms": s_min_ms,
-                "peak_memory_kb": _measure_peak_kb(lambda d=min_dfa: sum(1 for l in raw_lines[:2000] if compiler.search(d, l))),
+                "peak_memory_kb": _measure_peak_kb(lambda d=min_dfa: sum(1 for line in raw_lines[:2000] if compiler.search(d, line))),
                 "alerts": min_matches,
             },
         ])

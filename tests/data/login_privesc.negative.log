@@ -1,0 +1,2 @@
+Dec  1 12:00:00 host sshd[1]: Accepted password for alice from 192.0.2.12 port 22 ssh2
+Dec  1 12:01:00 host app: routine health check

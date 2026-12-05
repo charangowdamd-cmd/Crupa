@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
 from pathlib import Path
 
+from app.data.rules.loader import load_rule_definitions
+
 DEFAULT_RULES_PATH = Path(__file__).resolve().parents[2] / "rules" / "default_rules.json"
-DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "clpd.db"
+_DATA_HOME = Path(os.getenv("LOCALAPPDATA", Path.home() / ".local" / "share"))
+DEFAULT_DB_PATH = Path(os.getenv("DB_PATH", _DATA_HOME / "CRUPA" / "crupa.db"))
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS scans (
@@ -17,7 +21,8 @@ CREATE TABLE IF NOT EXISTS scans (
     uploaded_at TEXT NOT NULL,
     total_lines INTEGER NOT NULL,
     malformed_lines INTEGER NOT NULL,
-    duration_ms REAL NOT NULL
+    duration_ms REAL NOT NULL,
+    suppressed_count INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS events (
@@ -45,6 +50,9 @@ CREATE TABLE IF NOT EXISTS alerts (
     line_numbers TEXT NOT NULL,
     raw_lines TEXT NOT NULL,
     description TEXT NOT NULL,
+    trace TEXT NOT NULL DEFAULT '[]',
+    tags TEXT NOT NULL DEFAULT '[]',
+    geoip TEXT,
     FOREIGN KEY(scan_id) REFERENCES scans(id) ON DELETE CASCADE
 );
 
@@ -69,7 +77,7 @@ class Database:
     def __init__(
         self,
         db_path: str | Path = DEFAULT_DB_PATH,
-        rules_seed_path: Path = DEFAULT_RULES_PATH,
+        rules_seed_path: Path | None = None,
     ) -> None:
         self.db_path = str(db_path)
         if self.db_path != ":memory:":
@@ -79,18 +87,37 @@ class Database:
         self.lock = threading.RLock()
         self.conn.execute("PRAGMA foreign_keys = ON")
         self.conn.executescript(_SCHEMA_SQL)
+        alert_columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(alerts)")}
+        if "trace" not in alert_columns:
+            self.conn.execute("ALTER TABLE alerts ADD COLUMN trace TEXT NOT NULL DEFAULT '[]'")
+            self.conn.commit()
+        if "tags" not in alert_columns:
+            self.conn.execute("ALTER TABLE alerts ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'")
+            self.conn.commit()
+        if "geoip" not in alert_columns:
+            self.conn.execute("ALTER TABLE alerts ADD COLUMN geoip TEXT")
+            self.conn.commit()
+        scan_columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(scans)")}
+        if "suppressed_count" not in scan_columns:
+            self.conn.execute("ALTER TABLE scans ADD COLUMN suppressed_count INTEGER NOT NULL DEFAULT 0")
+            self.conn.commit()
         self._seed_rules(rules_seed_path)
 
-    def _seed_rules(self, seed_path: Path) -> None:
-        count = self.conn.execute("SELECT COUNT(*) FROM rules").fetchone()[0]
-        if count > 0 or not seed_path.exists():
-            return
-        items = json.loads(seed_path.read_text(encoding="utf-8"))
+    def _seed_rules(self, seed_path: Path | None) -> None:
+        if seed_path is None:
+            items = load_rule_definitions()
+        else:
+            if not seed_path.exists():
+                return
+            items = json.loads(seed_path.read_text(encoding="utf-8"))
+            for extra in seed_path.parent.glob("sequences/*.json"):
+                loaded = json.loads(extra.read_text(encoding="utf-8"))
+                items.extend(loaded if isinstance(loaded, list) else [loaded])
         with self.conn:
             for r in items:
                 self.conn.execute(
                     """
-                    INSERT INTO rules (id, name, description, type, scope, severity, enabled, definition)
+                    INSERT OR IGNORE INTO rules (id, name, description, type, scope, severity, enabled, definition)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (

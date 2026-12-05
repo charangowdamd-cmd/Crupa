@@ -1,0 +1,6 @@
+Dec  1 12:00:00 host sshd[1]: Failed password for alice from 192.0.2.10 port 22 ssh2
+Dec  1 12:00:01 host sshd[1]: Failed password for alice from 192.0.2.10 port 22 ssh2
+Dec  1 12:00:02 host sshd[1]: Failed password for alice from 192.0.2.10 port 22 ssh2
+Dec  1 12:00:03 host sshd[1]: Failed password for alice from 192.0.2.10 port 22 ssh2
+Dec  1 12:00:04 host sshd[1]: Failed password for alice from 192.0.2.10 port 22 ssh2
+Dec  1 12:00:05 host sshd[1]: Accepted password for alice from 192.0.2.10 port 22 ssh2

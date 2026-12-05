@@ -1,0 +1,31 @@
+name: Build release artifacts (no publishing)
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade build
+      - run: python -m build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crupa-python-package
+          path: dist/*
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          tags: crupa:${{ github.ref_name }}
+          outputs: type=docker,dest=/tmp/crupa-image.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crupa-container-image
+          path: /tmp/crupa-image.tar

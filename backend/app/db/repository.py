@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import ipaddress
 from datetime import datetime, timezone
 from typing import Any
 
@@ -104,15 +105,16 @@ class Repository:
         duration_ms: float,
         events: list[tuple[int, str, str, str, str]],
         alerts: list[Alert],
+        suppressed_count: int = 0,
     ) -> int:
         uploaded_at = datetime.now(timezone.utc).isoformat()
         with self._lock, self.conn:
             cur = self.conn.execute(
                 """
-                INSERT INTO scans (filename, uploaded_at, total_lines, malformed_lines, duration_ms)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO scans (filename, uploaded_at, total_lines, malformed_lines, duration_ms, suppressed_count)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (filename, uploaded_at, total_lines, malformed_lines, round(duration_ms, 3)),
+                (filename, uploaded_at, total_lines, malformed_lines, round(duration_ms, 3), suppressed_count),
             )
             scan_id = int(cur.lastrowid)
             if events:
@@ -128,9 +130,9 @@ class Repository:
                     """
                     INSERT INTO alerts (
                         scan_id, rule_id, rule_name, severity, source_ip,
-                        symbol_sequence, state_trace, line_numbers, raw_lines, description
+                        symbol_sequence, state_trace, line_numbers, raw_lines, description, trace, tags, geoip
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     [
                         (
@@ -144,6 +146,9 @@ class Repository:
                             json.dumps(a.line_numbers),
                             json.dumps(a.raw_lines),
                             a.description,
+                            json.dumps(a.trace),
+                            json.dumps(a.tags),
+                            json.dumps(a.geoip) if a.geoip else None,
                         )
                         for a in alerts
                     ],
@@ -162,10 +167,52 @@ class Repository:
             ).fetchall()
             return [dict(r) for r in rows]
 
+    def list_blocklist_candidates(
+        self,
+        min_severity: str = "High",
+        rule_ids: list[str] | None = None,
+        since: str | None = None,
+        until: str | None = None,
+    ) -> list[dict[str, str]]:
+        """Fetch distinct alert sources matching export filters, newest first."""
+        ranks = {"Low": 1, "Medium": 2, "High": 3, "Critical": 4}
+        if min_severity not in ranks:
+            raise ValueError(f"Unknown severity {min_severity!r}")
+        severities = [name for name, rank in ranks.items() if rank >= ranks[min_severity]]
+        placeholders = ",".join("?" for _ in severities)
+        clauses = [f"a.severity IN ({placeholders})"]
+        params: list[Any] = list(severities)
+        if rule_ids:
+            clauses.append(f"a.rule_id IN ({','.join('?' for _ in rule_ids)})")
+            params.extend(rule_ids)
+        if since:
+            clauses.append("s.uploaded_at >= ?")
+            params.append(since)
+        if until:
+            clauses.append("s.uploaded_at <= ?")
+            params.append(until)
+        with self._lock:
+            rows = self.conn.execute(
+                "SELECT DISTINCT a.source_ip, a.severity, a.rule_id, s.uploaded_at FROM alerts a JOIN scans s ON s.id=a.scan_id WHERE "
+                + " AND ".join(clauses)
+                + " ORDER BY s.uploaded_at DESC",
+                params,
+            ).fetchall()
+        result, seen = [], set()
+        for row in rows:
+            try:
+                ipaddress.ip_address(row["source_ip"])
+            except ValueError:
+                continue
+            if row["source_ip"] not in seen:
+                seen.add(row["source_ip"])
+                result.append({"ip": row["source_ip"], "severity": row["severity"], "rule_id": row["rule_id"], "uploaded_at": row["uploaded_at"]})
+        return result
+
     def get_scan_summary(self, scan_id: int) -> dict[str, Any] | None:
         with self._lock:
             row = self.conn.execute(
-                "SELECT id, filename, uploaded_at, total_lines, malformed_lines, duration_ms FROM scans WHERE id = ?",
+                "SELECT id, filename, uploaded_at, total_lines, malformed_lines, duration_ms, suppressed_count FROM scans WHERE id = ?",
                 (scan_id,),
             ).fetchone()
             if not row:
@@ -205,6 +252,7 @@ class Repository:
                 "alerts_by_severity": alerts_by_severity,
                 "top_source_ips": top_source_ips,
                 "duration_ms": row["duration_ms"],
+                "suppressed_count": row["suppressed_count"],
             }
 
     def list_alerts(
@@ -235,7 +283,7 @@ class Repository:
             rows = self.conn.execute(
                 f"""
                 SELECT id, scan_id, rule_id, rule_name, severity, source_ip,
-                       symbol_sequence, state_trace, line_numbers, raw_lines, description
+                       symbol_sequence, state_trace, line_numbers, raw_lines, description, trace, tags, geoip
                 FROM alerts
                 WHERE {where_sql}
                 ORDER BY id ASC
@@ -274,6 +322,9 @@ class Repository:
 
     @staticmethod
     def _row_to_alert(row: Any) -> dict[str, Any]:
+        states = json.loads(row["state_trace"])
+        line_numbers = json.loads(row["line_numbers"])
+        raw_lines = json.loads(row["raw_lines"])
         return {
             "id": row["id"],
             "scan_id": row["scan_id"],
@@ -282,8 +333,14 @@ class Repository:
             "severity": row["severity"],
             "source_ip": row["source_ip"],
             "symbol_sequence": row["symbol_sequence"],
-            "state_trace": json.loads(row["state_trace"]),
-            "line_numbers": json.loads(row["line_numbers"]),
-            "raw_lines": json.loads(row["raw_lines"]),
+            "state_trace": states,
+            "trace": json.loads(row["trace"]) or [
+                {"state": state, "line_no": line_numbers[min(index, len(line_numbers) - 1)], "raw": raw_lines[min(index, len(raw_lines) - 1)]}
+                for index, state in enumerate(states)
+            ] if line_numbers else [],
+            "tags": json.loads(row["tags"]),
+            "geoip": json.loads(row["geoip"]) if row["geoip"] else None,
+            "line_numbers": line_numbers,
+            "raw_lines": raw_lines,
             "description": row["description"],
         }

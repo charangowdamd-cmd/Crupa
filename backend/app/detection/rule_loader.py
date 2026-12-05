@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +18,7 @@ from app.automata import (
 )
 
 VALID_SEVERITIES = frozenset({"Low", "Medium", "High", "Critical"})
-VALID_TYPES = frozenset({"dfa", "nfa", "regex"})
+VALID_TYPES = frozenset({"dfa", "nfa", "regex", "sequence"})
 VALID_SCOPES = frozenset({"sequence", "line"})
 
 
@@ -37,8 +37,11 @@ class CompiledRule:
     scope: str
     severity: str
     enabled: bool
-    automaton: DFA | NFA
+    automaton: DFA | NFA | None
     raw_definition: dict[str, Any]
+    tags: list[str] = field(default_factory=list)
+    references: list[str] = field(default_factory=list)
+    false_positive_note: str = ""
 
 
 def _build_template_dfa(defn: dict[str, Any]) -> DFA:
@@ -116,11 +119,28 @@ def compile_rule(rule_dict: dict[str, Any]) -> CompiledRule:
 
     if rule_type == "regex" and scope != "line":
         raise RuleValidationError("Regex rules must use scope 'line'")
+    if rule_type == "sequence" and scope != "sequence":
+        raise RuleValidationError("Sequence rules must use scope 'sequence'")
     if rule_type in ("dfa", "nfa") and scope != "sequence":
         raise RuleValidationError("DFA and NFA rules must use scope 'sequence'")
 
     try:
-        if rule_type == "dfa":
+        if rule_type == "sequence":
+            steps = defn.get("steps")
+            if not isinstance(steps, list) or not steps:
+                raise RuleValidationError("Sequence rule requires a non-empty 'steps' list")
+            if not isinstance(defn.get("group_by", "src_ip"), str) or not defn.get("group_by", "src_ip"):
+                raise RuleValidationError("Sequence 'group_by' must be a non-empty field name")
+            if not isinstance(defn.get("window_seconds"), (int, float)) or defn["window_seconds"] <= 0:
+                raise RuleValidationError("Sequence 'window_seconds' must be > 0")
+            for index, step in enumerate(steps, start=1):
+                if not isinstance(step, dict) or not (step.get("rule_id") or step.get("pattern")):
+                    raise RuleValidationError(f"Sequence step {index} requires 'rule_id' or 'pattern'")
+                count = step.get("min_count", 1)
+                if not isinstance(count, int) or count < 1:
+                    raise RuleValidationError(f"Sequence step {index} min_count must be >= 1")
+            automaton = None
+        elif rule_type == "dfa":
             if "template" in defn:
                 automaton: DFA | NFA = _build_template_dfa(defn)
             else:
@@ -164,12 +184,17 @@ def compile_rule(rule_dict: dict[str, Any]) -> CompiledRule:
         enabled=enabled,
         automaton=automaton,
         raw_definition=defn,
+        tags=list(rule_dict.get("tags", defn.get("tags", []))),
+        references=list(rule_dict.get("references", [])),
+        false_positive_note=str(rule_dict.get("false_positive_note", "")),
     )
 
 
 def load_rules_from_file(path: Path | str) -> list[CompiledRule]:
     """Load and validate a JSON array of rules from disk."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if isinstance(data, dict):
+        data = [data]
     if not isinstance(data, list):
-        raise RuleValidationError("Rules file must contain a JSON array")
+        raise RuleValidationError("Rules file must contain a JSON rule or array of rules")
     return [compile_rule(item) for item in data]

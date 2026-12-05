@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { getExportUrl, getScanAlerts, listScans } from "../services/api";
+import { getBlocklistUrl, getExportUrl, getScanAlerts, listScans } from "../services/api";
 import SeverityBadge from "../components/SeverityBadge";
 import { EmptyState, ErrorState, LoadingState } from "../components/StateViews";
 
@@ -101,6 +101,7 @@ export default function DetectionResultsPage() {
             >
               Export PDF
             </a>
+            <a href={getBlocklistUrl({ min_severity: "High", format: "nginx" })} className="rounded border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800" title="Generate nginx deny directives for review">Export blocklist</a>
           </div>
         )}
       </div>
@@ -242,6 +243,7 @@ export default function DetectionResultsPage() {
                   <div>
                     <div className="text-sm font-bold text-white">{selected.rule_id}: {selected.rule_name}</div>
                     <div className="text-xs text-slate-400 mt-0.5">{selected.description}</div>
+                    {selected.tags?.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{selected.tags.map((tag) => <span key={tag} className="rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-700">MITRE {tag}</span>)}</div>}
                   </div>
                   <SeverityBadge severity={selected.severity} />
                 </div>
@@ -249,10 +251,11 @@ export default function DetectionResultsPage() {
                 <div className="text-xs space-y-1">
                   <div><span className="text-slate-400">Source IP:</span> <span className="font-mono text-slate-100">{selected.source_ip}</span></div>
                   <div><span className="text-slate-400">Matched Symbols:</span> <span className="font-mono text-sky-300">{selected.symbol_sequence}</span></div>
+                  {selected.geoip && <div><span className="text-slate-400">GeoIP:</span> <span className="text-slate-100">{[selected.geoip.city, selected.geoip.country_name, selected.geoip.country].filter(Boolean).join(", ")}</span></div>}
                   <div>
                     <span className="text-slate-400">State Trace:</span>{" "}
                     <span className="font-mono text-emerald-300">
-                      {selected.state_trace.map((st) => (Array.isArray(st) ? `{${st.join(",")}}` : st)).join(" → ")}
+                      {(selected.trace?.length ? selected.trace.map((step) => step.step ? `step ${step.step} · L${step.line_no}` : `${Array.isArray(step.state) ? `{${step.state.join(",")}}` : step.state} · L${step.line_no}`) : selected.state_trace.map((st) => (Array.isArray(st) ? `{${st.join(",")}}` : st))).join(" → ")}
                     </span>
                   </div>
                 </div>

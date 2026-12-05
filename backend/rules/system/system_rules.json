@@ -1,0 +1,124 @@
+[
+  {
+    "id": "SYS-SUDO-01",
+    "name": "Privileged sudo command",
+    "description": "Sudo log records execution of a privileged command.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "Medium",
+    "enabled": true,
+    "tags": [
+      "T1548.003"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1548/003/"
+    ],
+    "false_positive_note": "Administrators routinely use sudo; review command and account context.",
+    "definition": {
+      "pattern": "sudo:.*COMMAND=",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "SYS-CRON-01",
+    "name": "Scheduled task persistence",
+    "description": "System log reports a cron job or scheduled task change.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "High",
+    "enabled": true,
+    "tags": [
+      "T1053.003"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1053/003/"
+    ],
+    "false_positive_note": "Routine software installations may create scheduled jobs.",
+    "definition": {
+      "pattern": "(crontab|cron\\[).* (REPLACE|CMD|new cron)",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "SYS-ACCOUNT-01",
+    "name": "Local account modification",
+    "description": "System activity indicates a local account was created or changed.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "High",
+    "enabled": true,
+    "tags": [
+      "T1136.001",
+      "T1098"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1136/001/"
+    ],
+    "false_positive_note": "Expected during approved identity lifecycle operations.",
+    "definition": {
+      "pattern": "(useradd|adduser|usermod):.*(new user|added|modified)",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "SYS-DOWNLOAD-EXEC",
+    "name": "Download piped to shell",
+    "description": "Command line indicates a remote download piped directly into a shell.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "Critical",
+    "enabled": true,
+    "tags": [
+      "T1059.004",
+      "T1105"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1105/"
+    ],
+    "false_positive_note": "Some deployment scripts use this pattern; verify source and execution context.",
+    "definition": {
+      "pattern": "(curl|wget).*\\|\\s*(sh|bash)",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "SYS-WORLD-WRITABLE",
+    "name": "World-writable sensitive file",
+    "description": "File permission audit reports a world-writable sensitive path.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "High",
+    "enabled": true,
+    "tags": [
+      "T1222.002"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1222/002/"
+    ],
+    "false_positive_note": "Temporary staging locations may be intentionally writable.",
+    "definition": {
+      "pattern": "-rwxrwxrwx.*(/etc/|/usr/|/var/www)",
+      "ignore_case": true
+    }
+  },
+  {
+    "id": "SYS-PRIVESC-01",
+    "name": "Privilege escalation utility observed",
+    "description": "Process telemetry reports common privilege escalation tools.",
+    "type": "regex",
+    "scope": "line",
+    "severity": "Medium",
+    "enabled": true,
+    "tags": [
+      "T1548"
+    ],
+    "references": [
+      "https://attack.mitre.org/techniques/T1548/"
+    ],
+    "false_positive_note": "May match approved administration and troubleshooting.",
+    "definition": {
+      "pattern": "(sudo:|COMMAND=.*\\b(su|sudo)\\b)",
+      "ignore_case": true
+    }
+  }
+]
