@@ -11,7 +11,6 @@
 
 [Quick start](#quick-start) · [Features](#features) · [How it works](#how-it-works) · [Writing rules](#writing-rules) · [Contributing](#contributing) · [Roadmap](#roadmap)
 
-<img src="docs/screenshots/overview.png" alt="CRUPA dashboard" width="800">
 
 </div>
 
