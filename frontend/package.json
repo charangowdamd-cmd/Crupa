@@ -10,7 +10,7 @@
     "test:e2e": "node e2e/automata-lab.spec.js"
   },
   "dependencies": {
-    "@xyflow/react": "^12.5.0",
+    "@xyflow/react": "^13.0.3",
     "dagre": "^0.8.5",
     "gsap": "^3.15.1",
     "motion": "^14.14.0",
