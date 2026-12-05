@@ -1,7 +1,10 @@
 const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
 async function request(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, options);
+  const headers = new Headers(options.headers || {});
+  const token = sessionStorage.getItem("crupa-api-token");
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
     try {
@@ -17,6 +20,31 @@ async function request(path, options = {}) {
     throw new Error(message);
   }
   return res.json();
+}
+
+export async function getAuthStatus() {
+  return request("/api/auth/status");
+}
+
+export async function verifyApiToken(token) {
+  const headers = new Headers({ Authorization: `Bearer ${token}` });
+  const res = await fetch(`${API_BASE}/api/auth/verify`, { headers });
+  if (!res.ok) throw new Error("That API token was not accepted.");
+  return res.json();
+}
+
+export async function downloadFile(path, filename) {
+  const headers = new Headers();
+  const token = sessionStorage.getItem("crupa-api-token");
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(`${API_BASE}${path}`, { headers });
+  if (!response.ok) throw new Error(`Download failed (${response.status})`);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 export function uploadScanFile(file) {
@@ -56,12 +84,17 @@ export function getScanTrace(scanId, ruleId, ip) {
 }
 
 export function getExportUrl(scanId, format) {
-  return `${API_BASE}/api/scans/${scanId}/export?format=${encodeURIComponent(format)}`;
+  return `/api/scans/${scanId}/export?format=${encodeURIComponent(format)}`;
 }
 
 export function listRules() {
   return request("/api/rules");
 }
+
+export function getRuleAudit() { return request("/api/rules/audit?limit=30"); }
+export function importRules(rules) { return request("/api/rules/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rules }) }); }
+export function testRuleFixtures(ruleId, lines, format = "auto") { return request(`/api/rules/${encodeURIComponent(ruleId)}/test`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines, format }) }); }
+export function exportRules() { return request("/api/rules/export"); }
 
 export function createRule(payload) {
   return request("/api/rules", {
@@ -113,5 +146,5 @@ export function saveAllowlist(allowlist) {
 
 export function getBlocklistUrl(params = {}) {
   const query = new URLSearchParams(params);
-  return `${API_BASE}/api/blocklist/export?${query.toString()}`;
+  return `/api/blocklist/export?${query.toString()}`;
 }

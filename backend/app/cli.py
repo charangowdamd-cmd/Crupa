@@ -463,7 +463,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "serve":
         import uvicorn
 
-        uvicorn.run("app.main:app", host="0.0.0.0", port=8000)
+        uvicorn.run("app.main:app", host=os.getenv("CLPD_HOST", "127.0.0.1"), port=int(os.getenv("PORT", "8000")))
         return 0
     if args.command == "rules":
         if args.rules_command == "list":

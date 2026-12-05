@@ -2,8 +2,16 @@ __pycache__/
 *.py[cod]
 *.db
 .pytest_cache/
+.pytest-tmp/
+.coverage
+htmlcov/
+.playwright/
+playwright-report/
+test-results/
 .venv/
 venv/
+.tmp/
+tmp/
 .env
 node_modules/
 frontend/dist/

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import ipaddress
+from collections import Counter
 from datetime import datetime, timezone
 from typing import Any
 
@@ -23,14 +24,14 @@ class Repository:
     def list_rules(self) -> list[dict[str, Any]]:
         with self._lock:
             rows = self.conn.execute(
-                "SELECT id, name, description, type, scope, severity, enabled, definition FROM rules ORDER BY id"
+                "SELECT id, name, description, type, scope, severity, enabled, definition, tags_json, references_json, false_positive_note FROM rules ORDER BY id"
             ).fetchall()
             return [self._row_to_rule(r) for r in rows]
 
     def get_rule(self, rule_id: str) -> dict[str, Any] | None:
         with self._lock:
             row = self.conn.execute(
-                "SELECT id, name, description, type, scope, severity, enabled, definition FROM rules WHERE id = ?",
+                "SELECT id, name, description, type, scope, severity, enabled, definition, tags_json, references_json, false_positive_note FROM rules WHERE id = ?",
                 (rule_id,),
             ).fetchone()
             return self._row_to_rule(row) if row else None
@@ -39,8 +40,8 @@ class Repository:
         with self._lock, self.conn:
             self.conn.execute(
                 """
-                INSERT INTO rules (id, name, description, type, scope, severity, enabled, definition)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO rules (id, name, description, type, scope, severity, enabled, definition, tags_json, references_json, false_positive_note)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     rule["id"],
@@ -51,16 +52,50 @@ class Repository:
                     rule["severity"],
                     1 if rule["enabled"] else 0,
                     json.dumps(rule["definition"]),
+                    json.dumps(rule.get("tags", [])),
+                    json.dumps(rule.get("references", [])),
+                    rule.get("false_positive_note", ""),
                 ),
             )
+            self._record_rule_audit(rule["id"], "created", None, rule)
         return self.get_rule(rule["id"])  # type: ignore[return-value]
+
+    def import_rules(self, rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Insert a validated batch atomically and audit each imported rule."""
+        with self._lock, self.conn:
+            existing = {
+                row[0]
+                for row in self.conn.execute(
+                    f"SELECT id FROM rules WHERE id IN ({','.join('?' for _ in rules)})",
+                    [rule["id"] for rule in rules],
+                ).fetchall()
+            } if rules else set()
+            ids = [rule["id"] for rule in rules]
+            repeated = {rule_id for rule_id, count in Counter(ids).items() if count > 1}
+            conflicts = existing | repeated
+            if conflicts:
+                raise ValueError(f"Rule IDs already exist or repeat in import: {', '.join(sorted(conflicts))}")
+            for rule in rules:
+                self.conn.execute(
+                    "INSERT INTO rules (id, name, description, type, scope, severity, enabled, definition, tags_json, references_json, false_positive_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (rule["id"], rule["name"], rule.get("description", ""), rule["type"], rule["scope"], rule["severity"], int(rule.get("enabled", True)), json.dumps(rule["definition"]), json.dumps(rule.get("tags", [])), json.dumps(rule.get("references", [])), rule.get("false_positive_note", "")),
+                )
+                self._record_rule_audit(rule["id"], "imported", None, rule)
+        return [self.get_rule(rule["id"]) for rule in rules]  # type: ignore[misc]
 
     def update_rule(self, rule_id: str, rule: dict[str, Any]) -> dict[str, Any] | None:
         with self._lock, self.conn:
+            before_row = self.conn.execute(
+                "SELECT id, name, description, type, scope, severity, enabled, definition, tags_json, references_json, false_positive_note FROM rules WHERE id = ?",
+                (rule_id,),
+            ).fetchone()
+            if before_row is None:
+                return None
+            before = self._row_to_rule(before_row)
             cur = self.conn.execute(
                 """
                 UPDATE rules
-                SET name = ?, description = ?, type = ?, scope = ?, severity = ?, enabled = ?, definition = ?
+                SET name = ?, description = ?, type = ?, scope = ?, severity = ?, enabled = ?, definition = ?, tags_json = ?, references_json = ?, false_positive_note = ?
                 WHERE id = ?
                 """,
                 (
@@ -71,17 +106,59 @@ class Repository:
                     rule["severity"],
                     1 if rule["enabled"] else 0,
                     json.dumps(rule["definition"]),
+                    json.dumps(rule.get("tags", [])),
+                    json.dumps(rule.get("references", [])),
+                    rule.get("false_positive_note", ""),
                     rule_id,
                 ),
             )
+            if cur.rowcount:
+                after = {**rule, "enabled": bool(rule["enabled"])}
+                self._record_rule_audit(rule_id, "updated", before, after)
         if cur.rowcount == 0:
             return None
         return self.get_rule(rule_id)
 
     def delete_rule(self, rule_id: str) -> bool:
         with self._lock, self.conn:
+            row = self.conn.execute(
+                "SELECT id, name, description, type, scope, severity, enabled, definition, tags_json, references_json, false_positive_note FROM rules WHERE id = ?",
+                (rule_id,),
+            ).fetchone()
+            if row is None:
+                return False
+            before = self._row_to_rule(row)
             cur = self.conn.execute("DELETE FROM rules WHERE id = ?", (rule_id,))
+            if cur.rowcount:
+                self._record_rule_audit(rule_id, "deleted", before, None)
         return cur.rowcount > 0
+
+    def _record_rule_audit(
+        self,
+        rule_id: str,
+        action: str,
+        before: dict[str, Any] | None,
+        after: dict[str, Any] | None,
+    ) -> None:
+        """Store a before/after snapshot in the caller's SQLite transaction."""
+        self.conn.execute(
+            "INSERT INTO rule_audit (rule_id, action, changed_at, before_json, after_json) VALUES (?, ?, ?, ?, ?)",
+            (rule_id, action, datetime.now(timezone.utc).isoformat(), json.dumps(before) if before else None, json.dumps(after) if after else None),
+        )
+
+    def list_rule_audit(self, limit: int = 100, rule_id: str | None = None) -> list[dict[str, Any]]:
+        """Return newest rule-change records, optionally for one rule ID."""
+        limit = min(max(limit, 1), 500)
+        query = "SELECT id, rule_id, action, changed_at, before_json, after_json FROM rule_audit"
+        params: list[Any] = []
+        if rule_id:
+            query += " WHERE rule_id = ?"
+            params.append(rule_id)
+        query += " ORDER BY id DESC LIMIT ?"
+        params.append(limit)
+        with self._lock:
+            rows = self.conn.execute(query, params).fetchall()
+        return [{"id": row["id"], "rule_id": row["rule_id"], "action": row["action"], "changed_at": row["changed_at"], "before": json.loads(row["before_json"]) if row["before_json"] else None, "after": json.loads(row["after_json"]) if row["after_json"] else None} for row in rows]
 
     @staticmethod
     def _row_to_rule(row: Any) -> dict[str, Any]:
@@ -94,6 +171,9 @@ class Repository:
             "severity": row["severity"],
             "enabled": bool(row["enabled"]),
             "definition": json.loads(row["definition"]),
+            "tags": json.loads(row["tags_json"]) if "tags_json" in row.keys() else [],
+            "references": json.loads(row["references_json"]) if "references_json" in row.keys() else [],
+            "false_positive_note": row["false_positive_note"] if "false_positive_note" in row.keys() else "",
         }
 
     # ---- Scans, Events, Alerts ----

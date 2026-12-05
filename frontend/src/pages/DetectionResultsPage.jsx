@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { getBlocklistUrl, getExportUrl, getScanAlerts, listScans } from "../services/api";
+import { downloadFile, getBlocklistUrl, getExportUrl, getScanAlerts, listScans } from "../services/api";
 import SeverityBadge from "../components/SeverityBadge";
 import { EmptyState, ErrorState, LoadingState } from "../components/StateViews";
 
@@ -22,6 +22,11 @@ export default function DetectionResultsPage() {
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  async function download(path, filename) {
+    try { await downloadFile(path, filename); }
+    catch (err) { setError(err.message || "Download failed"); }
+  }
 
   useEffect(() => {
     listScans()
@@ -89,19 +94,19 @@ export default function DetectionResultsPage() {
         <h2 className="text-xl font-bold text-white">Detection Results</h2>
         {scanId && (
           <div className="flex gap-2">
-            <a
-              href={getExportUrl(scanId, "csv")}
+            <button
+              type="button" onClick={() => download(getExportUrl(scanId, "csv"), `crupa-scan-${scanId}.csv`)}
               className="rounded border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
             >
               Export CSV
-            </a>
-            <a
-              href={getExportUrl(scanId, "pdf")}
+            </button>
+            <button
+              type="button" onClick={() => download(getExportUrl(scanId, "pdf"), `crupa-scan-${scanId}.pdf`)}
               className="rounded border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
             >
               Export PDF
-            </a>
-            <a href={getBlocklistUrl({ min_severity: "High", format: "nginx" })} className="rounded border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800" title="Generate nginx deny directives for review">Export blocklist</a>
+            </button>
+            <button type="button" onClick={() => download(getBlocklistUrl({ min_severity: "High", format: "nginx" }), `crupa-blocklist-${scanId}.conf`)} className="rounded border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800" title="Generate nginx deny directives for review">Export blocklist</button>
           </div>
         )}
       </div>

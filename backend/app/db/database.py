@@ -66,8 +66,21 @@ CREATE TABLE IF NOT EXISTS rules (
     scope TEXT NOT NULL,
     severity TEXT NOT NULL,
     enabled INTEGER NOT NULL,
-    definition TEXT NOT NULL
+    definition TEXT NOT NULL,
+    tags_json TEXT NOT NULL DEFAULT '[]',
+    references_json TEXT NOT NULL DEFAULT '[]',
+    false_positive_note TEXT NOT NULL DEFAULT ''
 );
+
+CREATE TABLE IF NOT EXISTS rule_audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    rule_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    changed_at TEXT NOT NULL,
+    before_json TEXT,
+    after_json TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_rule_audit_changed ON rule_audit(changed_at DESC, id DESC);
 """
 
 
@@ -101,6 +114,11 @@ class Database:
         if "suppressed_count" not in scan_columns:
             self.conn.execute("ALTER TABLE scans ADD COLUMN suppressed_count INTEGER NOT NULL DEFAULT 0")
             self.conn.commit()
+        rule_columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(rules)")}
+        for name, declaration in (("tags_json", "TEXT NOT NULL DEFAULT '[]'"), ("references_json", "TEXT NOT NULL DEFAULT '[]'"), ("false_positive_note", "TEXT NOT NULL DEFAULT ''")):
+            if name not in rule_columns:
+                self.conn.execute(f"ALTER TABLE rules ADD COLUMN {name} {declaration}")
+        self.conn.commit()
         self._seed_rules(rules_seed_path)
 
     def _seed_rules(self, seed_path: Path | None) -> None:
@@ -117,8 +135,8 @@ class Database:
             for r in items:
                 self.conn.execute(
                     """
-                    INSERT OR IGNORE INTO rules (id, name, description, type, scope, severity, enabled, definition)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT OR IGNORE INTO rules (id, name, description, type, scope, severity, enabled, definition, tags_json, references_json, false_positive_note)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         r["id"],
@@ -129,6 +147,9 @@ class Database:
                         r["severity"],
                         1 if r.get("enabled", True) else 0,
                         json.dumps(r["definition"]),
+                        json.dumps(r.get("tags", [])),
+                        json.dumps(r.get("references", [])),
+                        r.get("false_positive_note", ""),
                     ),
                 )
 

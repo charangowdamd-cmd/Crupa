@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../..");
-const SCREENSHOTS_DIR = path.join(ROOT, "docs", "screenshots");
+const SCREENSHOTS_DIR = process.env.E2E_OUTPUT_DIR || path.join(os.tmpdir(), "crupa-e2e");
 const SAMPLE_LOG = path.join(ROOT, "sample_logs", "suspicious.log");
 const BASE_URL = process.env.FRONTEND_URL || "http://localhost:5173";
 
@@ -56,15 +57,15 @@ async function main() {
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "log-analyzer-stepper.png"), fullPage: true });
 
     // 2. Overview: verify Magic Bento cards and chart after scan
-    await page.getByRole("link", { name: "Overview" }).click();
-    await page.getByText("Lines Scanned").waitFor({ state: "visible" });
-    await page.getByText("Alerts by Severity").waitFor({ state: "visible" });
-    await page.getByText("Top Source IPs").waitFor({ state: "visible" });
+    await page.getByRole("link", { name: "Dashboard" }).click();
+    await page.getByText("Events reviewed").waitFor({ state: "visible" });
+    await page.getByText("Signals by severity").waitFor({ state: "visible" });
+    await page.getByText("Scan activity over time").waitFor({ state: "visible" });
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "overview.png"), fullPage: true });
 
     // 3. Detection Results: filters, CSV/PDF export downloads, detail panel, Open in Automata Lab
-    await page.getByRole("link", { name: "Detection Results", exact: true }).click();
+    await page.getByRole("link", { name: /Threats/ }).click();
     await page.getByText("R1 — Brute Force Login").first().waitFor({ state: "visible" });
 
     // Test severity + rule filter
@@ -78,15 +79,20 @@ async function main() {
     // Test CSV and PDF downloads
     const [csvDl] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("link", { name: "Export CSV" }).click(),
+      page.getByRole("button", { name: "Export CSV" }).click(),
     ]);
     assert(csvDl.suggestedFilename().endsWith(".csv"), "Expected CSV download");
 
     const [pdfDl] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("link", { name: "Export PDF" }).click(),
+      page.getByRole("button", { name: "Export PDF" }).click(),
     ]);
     assert(pdfDl.suggestedFilename().endsWith(".pdf"), "Expected PDF download");
+    const [blocklistDl] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Export blocklist" }).click(),
+    ]);
+    assert(blocklistDl.suggestedFilename().endsWith(".conf"), "Expected blocklist download");
 
     // Clear filters and open R1 in Automata Lab
     await page.getByRole("button", { name: /Open in Automata Lab/ }).click();
@@ -140,7 +146,7 @@ async function main() {
 
     // 7. Rules Manager: invalid rule 422, create, toggle, edit, delete
     const testRuleId = `R_E2E_${Date.now().toString().slice(-4)}`;
-    await page.getByRole("link", { name: "Rules Manager" }).click();
+    await page.getByRole("link", { name: "Detection rules" }).click();
     await page.getByText("Brute Force Login", { exact: true }).waitFor({ state: "visible" });
 
     // Invalid regex -> 422 inline error
@@ -154,9 +160,9 @@ async function main() {
     // Valid create -> toggle -> edit -> delete
     await page.getByPlaceholder("e.g. (select\\s+\\*|passwd)").fill("e2e_test_kw");
     await page.getByRole("button", { name: "Create Rule" }).click();
-    await page.getByText(testRuleId, { exact: true }).waitFor({ state: "visible" });
+    await page.getByText(testRuleId, { exact: true }).first().waitFor({ state: "visible" });
 
-    const testRow = page.locator("div").filter({ hasText: new RegExp(`^${testRuleId}Bad Rule`) }).first();
+    const testRow = page.locator("div.p-4").filter({ hasText: testRuleId }).filter({ hasText: "Bad Rule" });
     await testRow.getByRole("button", { name: "Enabled" }).click();
     await testRow.getByRole("button", { name: "Disabled" }).waitFor({ state: "visible" });
 
@@ -166,17 +172,26 @@ async function main() {
 
     page.once("dialog", (dialog) => dialog.accept());
     await testRow.getByRole("button", { name: "Delete" }).click();
-    await page.getByText(testRuleId, { exact: true }).waitFor({ state: "hidden" });
+    await testRow.waitFor({ state: "detached" });
 
     // 8. History & Comparison: scan history + benchmark table populated
-    await page.getByRole("link", { name: "History & Comparison" }).click();
+    await page.getByRole("link", { name: "History & benchmarks" }).click();
     await page.getByText("DFA vs NFA Comparison").waitFor({ state: "visible" });
     await page.getByText("Subset DFA").first().waitFor({ state: "visible" });
 
     // 9. Mobile viewport smoke test (375x812)
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.getByRole("link", { name: "Overview" }).click();
-    await page.getByText("Lines Scanned").waitFor({ state: "visible" });
+    await page.getByRole("link", { name: "Dashboard" }).click();
+    await page.getByText("Events reviewed").waitFor({ state: "visible" });
+
+    // 10. Response settings: persist an allowlist edit and render sink status.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole("link", { name: "Response settings" }).click();
+    await page.getByRole("heading", { name: "Allowlist" }).waitFor({ state: "visible" });
+    await page.getByLabel("Users").fill("e2e-fixture-user");
+    await page.getByRole("button", { name: "Save allowlist" }).click();
+    await page.getByRole("status").getByText(/Allowlist saved/).waitFor({ state: "visible" });
+    await page.getByText("Alert sink status").waitFor({ state: "visible" });
 
     assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join("; ")}`);
     assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join("; ")}`);

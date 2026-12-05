@@ -13,3 +13,4 @@ nav:
   - Architecture: architecture.md
   - Automata design: automata_design.md
   - Evaluation: evaluation.md
+  - Security and storage: security-and-storage.md

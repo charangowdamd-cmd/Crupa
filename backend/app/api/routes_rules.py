@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.automata import DFA, NFA, RegexCompiler
 from app.db import Repository
-from app.detection import RuleValidationError, compile_rule
+from app.detection import PerIPDetector, RuleValidationError, compile_rule
+from app.parser import ParserRegistry
 
 from .deps import get_repo
 
@@ -25,6 +27,9 @@ class RulePayload(BaseModel):
     severity: str
     enabled: bool = True
     definition: dict[str, Any]
+    tags: list[str] = Field(default_factory=list)
+    references: list[str] = Field(default_factory=list)
+    false_positive_note: str = ""
 
 
 class RuleUpdatePayload(BaseModel):
@@ -35,6 +40,9 @@ class RuleUpdatePayload(BaseModel):
     severity: str
     enabled: bool = True
     definition: dict[str, Any]
+    tags: list[str] = Field(default_factory=list)
+    references: list[str] = Field(default_factory=list)
+    false_positive_note: str = ""
 
 
 class SimulatePayload(BaseModel):
@@ -42,9 +50,79 @@ class SimulatePayload(BaseModel):
     symbols: str
 
 
+class RuleImportPayload(BaseModel):
+    rules: list[RulePayload] = Field(min_length=1, max_length=500)
+
+
+class RuleTestPayload(BaseModel):
+    lines: list[str] = Field(min_length=1, max_length=500)
+    format: str = "auto"
+
+
+@router.get("/api/rules/export")
+def export_rules(repo: Repository = Depends(get_repo)) -> dict[str, Any]:
+    """Export configured rules as a versioned JSON document."""
+    return {"schema_version": 1, "rules": repo.list_rules()}
+
+
+@router.post("/api/rules/import", status_code=201)
+def import_rules(payload: RuleImportPayload, repo: Repository = Depends(get_repo)) -> dict[str, Any]:
+    """Validate then atomically import rules without overwriting existing IDs."""
+    definitions = [item.model_dump() for item in payload.rules]
+    ids: set[str] = set()
+    try:
+        for definition in definitions:
+            if definition["id"] in ids:
+                raise ValueError(f"Duplicate rule ID in import: {definition['id']}")
+            ids.add(definition["id"])
+            compile_rule(definition)
+        imported = repo.import_rules(definitions)
+    except RuleValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"imported": len(imported), "rules": imported}
+
+
+@router.get("/api/rules/audit")
+def get_rule_audit(
+    rule_id: str | None = None,
+    limit: int = 100,
+    repo: Repository = Depends(get_repo),
+) -> list[dict[str, Any]]:
+    """List recent create, import, update, and delete snapshots."""
+    return repo.list_rule_audit(limit=limit, rule_id=rule_id)
+
+
 @router.get("/api/rules")
 def list_rules(repo: Repository = Depends(get_repo)) -> list[dict[str, Any]]:
     return repo.list_rules()
+
+
+@router.post("/api/rules/{rule_id}/test")
+def test_rule_fixtures(
+    rule_id: str,
+    payload: RuleTestPayload,
+    repo: Repository = Depends(get_repo),
+) -> dict[str, Any]:
+    """Run supplied fixture lines through the same detector used for scans."""
+    definition = repo.get_rule(rule_id)
+    if definition is None:
+        raise HTTPException(status_code=404, detail=f"Rule {rule_id!r} not found.")
+    try:
+        parser = ParserRegistry(load_plugins=False).detect(payload.lines[:10]) if payload.format == "auto" else ParserRegistry().get(payload.format)
+        detector = PerIPDetector([compile_rule(definition)])
+    except (RuleValidationError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    malformed = 0
+    alerts = []
+    for line_no, line in enumerate(payload.lines, 1):
+        event = parser.parse(line, line_no)
+        if event is None:
+            malformed += 1
+            continue
+        alerts.extend(detector.process_event(event))
+    return {"rule_id": rule_id, "matched": bool(alerts), "malformed_lines": malformed, "alerts": [asdict(alert) for alert in alerts]}
 
 
 @router.post("/api/rules", status_code=201)

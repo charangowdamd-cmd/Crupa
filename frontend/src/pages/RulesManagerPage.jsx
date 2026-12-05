@@ -5,6 +5,10 @@ import {
   listRules,
   simulateRule,
   updateRule,
+  exportRules,
+  getRuleAudit,
+  importRules,
+  testRuleFixtures,
 } from "../services/api";
 import SeverityBadge from "../components/SeverityBadge";
 import { EmptyState, ErrorState, LoadingState } from "../components/StateViews";
@@ -18,6 +22,9 @@ const EMPTY_FORM = {
   severity: "High",
   enabled: true,
   pattern: "",
+  tags: "",
+  references: "",
+  false_positive_note: "",
   definitionJson: '{\n  "pattern": "admin",\n  "ignore_case": true\n}',
 };
 
@@ -33,6 +40,10 @@ export default function RulesManagerPage() {
   const [testSymbols, setTestSymbols] = useState("FFFS");
   const [testResult, setTestResult] = useState(null);
   const [testError, setTestError] = useState("");
+  const [audit, setAudit] = useState([]);
+  const [fixtureLines, setFixtureLines] = useState("");
+  const [fixtureResult, setFixtureResult] = useState(null);
+  const [fixtureError, setFixtureError] = useState("");
 
   async function load() {
     setLoading(true);
@@ -40,6 +51,7 @@ export default function RulesManagerPage() {
     try {
       const list = await listRules();
       setRules(list);
+      setAudit(await getRuleAudit());
       if (list.length > 0 && !list.some((r) => r.id === testRuleId)) {
         setTestRuleId(list[0].id);
       }
@@ -64,6 +76,9 @@ export default function RulesManagerPage() {
         severity: rule.severity,
         enabled: !rule.enabled,
         definition: rule.definition,
+        tags: rule.tags || [],
+        references: rule.references || [],
+        false_positive_note: rule.false_positive_note || "",
       });
       await load();
     } catch (err) {
@@ -82,6 +97,9 @@ export default function RulesManagerPage() {
       scope: rule.scope,
       severity: rule.severity,
       enabled: rule.enabled,
+      tags: (rule.tags || []).join(", "),
+      references: (rule.references || []).join("\n"),
+      false_positive_note: rule.false_positive_note || "",
       pattern: rule.definition?.pattern || "",
       definitionJson: JSON.stringify(rule.definition, null, 2),
     });
@@ -112,6 +130,9 @@ export default function RulesManagerPage() {
           severity: form.severity,
           enabled: form.enabled,
           definition: defn,
+          tags: form.tags.split(",").map((value) => value.trim()).filter(Boolean),
+          references: form.references.split(/\r?\n/).map((value) => value.trim()).filter(Boolean),
+          false_positive_note: form.false_positive_note,
         });
       } else {
         await createRule({
@@ -123,6 +144,9 @@ export default function RulesManagerPage() {
           severity: form.severity,
           enabled: form.enabled,
           definition: defn,
+          tags: form.tags.split(",").map((value) => value.trim()).filter(Boolean),
+          references: form.references.split(/\r?\n/).map((value) => value.trim()).filter(Boolean),
+          false_positive_note: form.false_positive_note,
         });
       }
       setEditingId(null);
@@ -155,12 +179,36 @@ export default function RulesManagerPage() {
     }
   }
 
+  async function handleExport() {
+    const data = await exportRules();
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    const a = document.createElement("a"); a.href = url; a.download = "crupa-rules.json"; a.click(); URL.revokeObjectURL(url);
+  }
+  async function handleImport(event) {
+    const file = event.target.files?.[0]; if (!file) return;
+    try { const data = JSON.parse(await file.text()); await importRules(Array.isArray(data) ? data : data.rules); await load(); setFormError(""); }
+    catch (err) { setFormError(`Import failed: ${err.message}`); }
+    event.target.value = "";
+  }
+  async function handleFixtureTest(event) {
+    event.preventDefault(); setFixtureError(""); setFixtureResult(null);
+    try { setFixtureResult(await testRuleFixtures(testRuleId, fixtureLines.split(/\r?\n/).filter((line) => line.trim()))); }
+    catch (err) { setFixtureError(err.message); }
+  }
+
   if (loading) return <LoadingState message="Loading rules..." />;
   if (error) return <ErrorState message={error} onRetry={load} />;
 
   return (
     <div className="space-y-6">
       <h2 className="text-xl font-bold text-white">Rules Manager</h2>
+
+      <section className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-800 bg-slate-900/70 p-4">
+        <strong className="text-sm text-white">Rule portability</strong>
+        <button className="rounded bg-sky-600 px-3 py-2 text-xs text-white" onClick={handleExport} type="button">Export JSON</button>
+        <label className="rounded border border-slate-700 px-3 py-2 text-xs text-slate-200">Import JSON<input className="sr-only" type="file" accept="application/json,.json" onChange={handleImport} /></label>
+        <span className="text-xs text-slate-400">Changes are recorded in the local audit history.</span>
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
@@ -250,6 +298,17 @@ export default function RulesManagerPage() {
               </div>
             )}
           </form>
+          <form onSubmit={handleFixtureTest} className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-3 text-xs">
+            <h3 className="text-sm font-semibold text-white">Test rule with log fixtures</h3>
+            <textarea aria-label="Fixture log lines" rows={3} value={fixtureLines} onChange={(event) => setFixtureLines(event.target.value)} placeholder="Paste one log event per line" className="w-full rounded border border-slate-700 bg-slate-950 p-2 text-slate-100" />
+            <button type="submit" className="rounded bg-sky-600 px-3 py-2 text-white">Run fixture</button>
+            {fixtureError && <p role="alert" className="text-red-300">{fixtureError}</p>}
+            {fixtureResult && <p role="status">{fixtureResult.matched ? `Matched ${fixtureResult.alerts.length} alert(s)` : `No match · ${fixtureResult.malformed_lines} malformed`}</p>}
+          </form>
+          <section className="rounded-lg border border-slate-800 bg-slate-900/70 p-4">
+            <h3 className="mb-3 text-sm font-semibold text-white">Rule change history</h3>
+            {audit.length ? <ul className="space-y-2 text-xs text-slate-300">{audit.slice(0, 10).map((entry) => <li key={entry.id}>{entry.action} · <code>{entry.rule_id}</code> · {new Date(entry.changed_at).toLocaleString()}</li>)}</ul> : <p className="text-xs text-slate-400">No rule changes recorded yet.</p>}
+          </section>
         </div>
 
         {/* Create / Edit Form */}
@@ -353,6 +412,19 @@ export default function RulesManagerPage() {
               />
             </div>
           )}
+
+          <div>
+            <label className="block text-slate-400 mb-1">MITRE tags (comma separated)</label>
+            <input value={form.tags} onChange={(event) => setForm({ ...form, tags: event.target.value })} className="w-full rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-100" placeholder="T1110, T1078" />
+          </div>
+          <div>
+            <label className="block text-slate-400 mb-1">References (one URL per line)</label>
+            <textarea rows={2} value={form.references} onChange={(event) => setForm({ ...form, references: event.target.value })} className="w-full rounded border border-slate-700 bg-slate-950 p-2 text-slate-100" />
+          </div>
+          <div>
+            <label className="block text-slate-400 mb-1">False positive note</label>
+            <textarea rows={2} value={form.false_positive_note} onChange={(event) => setForm({ ...form, false_positive_note: event.target.value })} className="w-full rounded border border-slate-700 bg-slate-950 p-2 text-slate-100" />
+          </div>
 
           <div className="flex gap-2">
             <button

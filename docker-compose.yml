@@ -4,9 +4,12 @@ services:
       context: .
       dockerfile: Dockerfile
     environment:
+      CLPD_HOST: 0.0.0.0
       DB_PATH: /data/crupa.db
       CLPD_CONFIG: /app-config/clpd.yaml
       CORS_ORIGINS: http://localhost:8080
+      CRUPA_API_TOKEN: ${CRUPA_API_TOKEN:-}
+      CRUPA_RATE_LIMIT_PER_MINUTE: ${CRUPA_RATE_LIMIT_PER_MINUTE:-120}
     volumes:
       - crupa-data:/data
       - ./logs:/logs:ro

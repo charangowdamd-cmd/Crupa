@@ -1,0 +1,10 @@
+{
+  "allowlist": {
+    "ips": [],
+    "cidrs": [],
+    "users": [
+      "e2e-fixture-user"
+    ],
+    "paths": []
+  }
+}

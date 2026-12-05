@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --port 5173",
     "build": "vite build",
-    "preview": "vite preview --port 5173"
+    "preview": "vite preview --port 5173",
+    "test:e2e": "node e2e/automata-lab.spec.js"
   },
   "dependencies": {
     "@xyflow/react": "^12.5.0",
