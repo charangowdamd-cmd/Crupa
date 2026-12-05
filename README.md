@@ -2,7 +2,7 @@
 
 **CRUPA** is a linear-time, explainable log detection and defensive triage toolkit. Rules compile to hand-built DFA/NFA/Thompson automata instead of backtracking regex matching, which helps keep the detection path predictable and ReDoS resistant. Detection results are leads for analyst review, not proof of compromise.
 
-[![CI](https://github.com/charangowdamd-cmd/Crupa/actions/workflows/ci.yml/badge.svg)](https://github.com/charangowdamd-cmd/Crupa/actions/workflows/ci.yml) [![Python 3.10–3.12](https://img.shields.io/badge/python-3.10--3.12-blue)](https://www.python.org/) [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
+[![CI](https://github.com/OWNER/CRUPA/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/CRUPA/actions/workflows/ci.yml) [![Python 3.10–3.12](https://img.shields.io/badge/python-3.10--3.12-blue)](https://www.python.org/) [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 
 ## Quickstart
 
